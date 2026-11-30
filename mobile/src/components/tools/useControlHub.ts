@@ -3923,7 +3923,25 @@ export function useControlHub(routeCategory?: string) {
       }
 
       // 2) Clear local car-related AsyncStorage keys.
+      //
+      // T7 (reset-car round): the per-device prefs index MUST be read before
+      // the removal pass below. It used to be read afterwards, when
+      // `genum.device.index` was already gone — so the read returned null, the
+      // per-device rows (`genum.device.*`) were never removed, and the next
+      // boot restored the very holding values the reset was meant to clear.
+      let deviceKeys: string[] = [];
+      try {
+        const indexRaw = await AsyncStorage.getItem("genum.device.index");
+        if (indexRaw) {
+          const index = JSON.parse(indexRaw) as string[];
+          if (Array.isArray(index)) deviceKeys = index.filter(Boolean);
+        }
+      } catch {
+        /* best-effort: a corrupt index just means no known device rows */
+      }
+
       const keysToRemove: string[] = [
+        ...deviceKeys,
         "genum.device.index",
         "genum.lastDevice",
         "genum-car-profiles-v1",
@@ -3937,22 +3955,12 @@ export function useControlHub(routeCategory?: string) {
         keysToRemove.map((k) => AsyncStorage.removeItem(k).catch(() => {})),
       );
 
-      // 3) Also clear all per-device prefs (genum.device.*) via the index.
-      try {
-        const indexRaw = await AsyncStorage.getItem("genum.device.index");
-        if (indexRaw) {
-          const index = JSON.parse(indexRaw) as string[];
-          if (Array.isArray(index)) {
-            await Promise.all(
-              index.map((k) => AsyncStorage.removeItem(k).catch(() => {})),
-            );
-          }
-        }
-      } catch {
-        /* best-effort */
-      }
-
-      // 4) Refresh the hub's in-memory state so the UI updates immediately.
+      // 3) Refresh the hub's in-memory state so the UI updates immediately.
+      // T7: the resolved per-device prefs must be dropped too. They are the
+      // in-memory COPY of the rows just removed, and leaving them set meant the
+      // panel kept showing (and the next persist kept writing back) the values
+      // the reset had cleared.
+      setSavedPrefs(null);
       setCarStubMap({});
       setCarAvailMap({});
       setCarNetworks([]);

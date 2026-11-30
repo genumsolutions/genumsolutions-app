@@ -27,7 +27,7 @@ import { describe, expect, it } from "vitest";
 const RAW = readFileSync(
   fileURLToPath(new NodeURL("./useControlHub.ts", import.meta.url)),
   "utf8",
-);
+).replace(/\r\n/g, "\n");
 
 /** Comments stripped — character literals are NOT blanked here because this
     file's rules match identifiers and call shapes, never `'…'` literals. */

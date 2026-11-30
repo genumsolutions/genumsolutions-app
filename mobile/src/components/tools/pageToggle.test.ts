@@ -72,7 +72,7 @@ describe("U-117 — parseTelemetryLine reads the car's page-server state", () =>
 // --- part B: the wiring — hub + panel, read from source (F-83) ---
 
 const load = (name: string) =>
-  readFileSync(fileURLToPath(new NodeURL(name, import.meta.url)), "utf8");
+  readFileSync(fileURLToPath(new NodeURL(name, import.meta.url)), "utf8").replace(/\r\n/g, "\n");
 
 const strip = (raw: string) =>
   raw

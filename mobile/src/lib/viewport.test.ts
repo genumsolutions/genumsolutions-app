@@ -83,7 +83,7 @@ describe("U-90 - the module itself never freezes a viewport read", () => {
     const src = readFileSync(
       fileURLToPath(new NodeURL("./viewport.ts", import.meta.url)),
       "utf8",
-    );
+    ).replace(/\r\n/g, "\n");
     // Strip comments first: the rule bans the frozen READ, not talking about it.
     const code = src
       .replace(/\/\*[\s\S]*?\*\//g, "")

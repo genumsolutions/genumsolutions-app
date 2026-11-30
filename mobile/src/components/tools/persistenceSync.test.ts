@@ -36,7 +36,7 @@ import { describe, expect, it } from "vitest";
 const RAW = readFileSync(
   fileURLToPath(new NodeURL("./useControlHub.ts", import.meta.url)),
   "utf8",
-);
+).replace(/\r\n/g, "\n");
 
 /** Comments stripped, string literals KEPT. The line-comment regex spares a
     `//` that is preceded by `:` so URL literals (ws://, https://) survive —

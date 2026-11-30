@@ -22,7 +22,7 @@ import { pilotCosts as fallbackPilotCosts } from "../config/programs";
 import { pilotTotalLabel } from "../lib/pilotCostTotal";
 
 function raw(rel: string): string {
-  return readFileSync(fileURLToPath(new NodeURL(rel, import.meta.url)), "utf8");
+  return readFileSync(fileURLToPath(new NodeURL(rel, import.meta.url)), "utf8").replace(/\r\n/g, "\n");
 }
 
 /** Comments stripped — the assertions match JSX text/section names and

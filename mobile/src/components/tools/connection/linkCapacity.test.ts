@@ -152,7 +152,7 @@ describe("P5 — targetUnavailableReason refuses only SECOND-link raises", () =>
 const RAW_SECTION = readFileSync(
   fileURLToPath(new NodeURL("./ConnectionSection.tsx", import.meta.url)),
   "utf8",
-);
+).replace(/\r\n/g, "\n");
 
 const section = RAW_SECTION.replace(/\/\*[\s\S]*?\*\//g, "")
   .split("\n")
@@ -221,7 +221,7 @@ describe("P5 — ConnectionSection gates the second-link raise on the car's verd
 const RAW_HUB = readFileSync(
   fileURLToPath(new NodeURL("../useControlHub.ts", import.meta.url)),
   "utf8",
-);
+).replace(/\r\n/g, "\n");
 
 const hub = RAW_HUB.replace(/\/\*[\s\S]*?\*\//g, "")
   .split("\n")

@@ -29,7 +29,7 @@ import { describe, expect, it } from "vitest";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 function raw(rel: string): string {
-  return readFileSync(join(__dirname, rel), "utf8");
+  return readFileSync(join(__dirname, rel), "utf8").replace(/\r\n/g, "\n");
 }
 
 /** Comments stripped; `//` preceded by `:` (URL literals) survives. */

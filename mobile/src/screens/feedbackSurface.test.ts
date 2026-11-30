@@ -32,7 +32,7 @@ import { fileURLToPath, URL as NodeURL } from "node:url";
 import { describe, expect, it } from "vitest";
 
 function raw(rel: string): string {
-  return readFileSync(fileURLToPath(new NodeURL(rel, import.meta.url)), "utf8");
+  return readFileSync(fileURLToPath(new NodeURL(rel, import.meta.url)), "utf8").replace(/\r\n/g, "\n");
 }
 
 /** Comments stripped — character literals NOT blanked. */

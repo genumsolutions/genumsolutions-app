@@ -108,7 +108,7 @@ function plan2SweepIsLast(
 const RAW_HUB = readFileSync(
   fileURLToPath(new NodeURL("../useControlHub.ts", import.meta.url)),
   "utf8",
-);
+).replace(/\r\n/g, "\n");
 
 const hubCode = RAW_HUB.replace(/\/\*[\s\S]*?\*\//g, "")
   .split("\n")
@@ -198,7 +198,7 @@ describe("P8 — the hint persists through the guarded writer (F-91)", () => {
 const RAW_SECTION = readFileSync(
   fileURLToPath(new NodeURL("./ConnectionSection.tsx", import.meta.url)),
   "utf8",
-);
+).replace(/\r\n/g, "\n");
 
 const section = RAW_SECTION.replace(/\/\*[\s\S]*?\*\//g, "")
   .split("\n")
@@ -262,7 +262,7 @@ describe('P8 — ConnectionSection offers the "Car network" control', () => {
     const hubRaw = readFileSync(
       fileURLToPath(new NodeURL("../useControlHub.ts", import.meta.url)),
       "utf8",
-    );
+    ).replace(/\r\n/g, "\n");
     const hub = hubRaw
       .replace(/\/\*[\s\S]*?\*\//g, "")
       .split("\n")
@@ -360,6 +360,7 @@ describe("U-124 ⑩ — the right pane is ONE 'Car network' section", () => {
       fileURLToPath(new NodeURL("./WifiPanel.tsx", import.meta.url)),
       "utf8",
     )
+      .replace(/\r\n/g, "\n")
       .replace(/\/\*[\s\S]*?\*\//g, "")
       .split("\n")
       .map((l) => l.replace(/\/\/.*$/, ""))

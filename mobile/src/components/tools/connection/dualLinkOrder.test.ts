@@ -160,7 +160,7 @@ describe("P3 — describeSecondLink names the in-flight raise", () => {
 const RAW_HUB = readFileSync(
   fileURLToPath(new NodeURL("../useControlHub.ts", import.meta.url)),
   "utf8",
-);
+).replace(/\r\n/g, "\n");
 
 const hubCode = RAW_HUB.replace(/\/\*[\s\S]*?\*\//g, "")
   .split("\n")
@@ -204,7 +204,7 @@ describe("P3 — the app never claims a link before it is confirmed", () => {
 const RAW_SECTION = readFileSync(
   fileURLToPath(new NodeURL("./ConnectionSection.tsx", import.meta.url)),
   "utf8",
-);
+).replace(/\r\n/g, "\n");
 
 const section = RAW_SECTION.replace(/\/\*[\s\S]*?\*\//g, "")
   .split("\n")

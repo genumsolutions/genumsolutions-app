@@ -19,8 +19,11 @@ import { formatPhoneNetwork } from "./phoneNetwork";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 function raw(rel: string): string {
-  // Resolve relative to this test file's directory.
-  return readFileSync(join(__dirname, rel), "utf8");
+  // Resolve relative to this test file's directory. Line endings are
+  // normalised to LF first: the assertions below match multi-line source
+  // snippets verbatim, and a CRLF checkout (Windows with `core.autocrlf`)
+  // would otherwise fail every one of them on line endings alone.
+  return readFileSync(join(__dirname, rel), "utf8").replace(/\r\n/g, "\n");
 }
 
 /** Comments stripped; `//` preceded by `:` (URL literals) survives. */
@@ -51,7 +54,7 @@ function chromeRaw(): string {
     "screens",
     "RemoteControlScreen.tsx",
   );
-  return readFileSync(base, "utf8");
+  return readFileSync(base, "utf8").replace(/\r\n/g, "\n");
 }
 const RAW_CHROME = chromeRaw();
 const chrome = strip(RAW_CHROME);

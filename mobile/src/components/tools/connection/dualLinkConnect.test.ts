@@ -30,7 +30,7 @@ import { describe, expect, it } from "vitest";
 const RAW = readFileSync(
   fileURLToPath(new NodeURL("./ConnectionSection.tsx", import.meta.url)),
   "utf8",
-);
+).replace(/\r\n/g, "\n");
 
 /** Comments stripped, string literals KEPT: these rules match JSX conditions
     built out of literals like "bt-spp". Safe here: this file contains no `//`
