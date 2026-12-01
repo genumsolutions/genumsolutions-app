@@ -143,6 +143,7 @@ import {
   listProjectComponents,
   saveProjectComponents,
 } from "../services/adminService";
+import { AdminSubTabs } from "../components/admin/AdminSubTabs";
 import {
   dedupeSuggestions,
   isComponentsCatalogRow,
@@ -219,6 +220,24 @@ function AdminConsole() {
   const [printSection, setPrintSection] = useState<
     PrintAdminSection | "Catalog"
   >("Catalog");
+  // One sub-tab panel at a time on every multi-section admin tab. The website
+  // follows the same rule; stacked flex-1 scroll views made the app sections
+  // split the screen height instead of reading as one console.
+  const [dashboardSection, setDashboardSection] = useState<
+    "Overview" | "Activity"
+  >("Overview");
+  const [ordersSection, setOrdersSection] = useState<"Orders" | "Finance">(
+    "Orders",
+  );
+  const [contentSection, setContentSection] = useState<
+    "Services" | "Journal" | "Content"
+  >("Services");
+  const [usersSection, setUsersSection] = useState<
+    "Users" | "Projects" | "Robot Profiles" | "Messages" | "Logs"
+  >("Users");
+  const [settingsSection, setSettingsSection] = useState<
+    "Details" | "Contact" | "Social"
+  >("Details");
   const tabScrollRef = useRef<ScrollView>(null);
   const currentPageRef = useRef<number>(0);
   const [visited, setVisited] = useState<Record<string, boolean>>({
@@ -1293,40 +1312,58 @@ function AdminConsole() {
       case "Dashboard":
         return (
           <Sub>
-            <DashboardTab
-              stats={stats}
-              analytics={analytics}
-              onOpenOrders={() => goToTab("Orders")}
+            <AdminSubTabs
+              items={["Overview", "Activity"] as const}
+              value={dashboardSection}
+              onChange={setDashboardSection}
+              label="Dashboard sections"
             />
-            <ActivityTab
-              activities={activities}
-              page={activityPage}
-              totalPages={activityTotalPages}
-              total={activityTotal}
-              onLoadMore={(p) => loadActivity(p)}
-            />
+            {dashboardSection === "Overview" ? (
+              <DashboardTab
+                stats={stats}
+                analytics={analytics}
+                onOpenOrders={() => goToTab("Orders")}
+              />
+            ) : (
+              <ActivityTab
+                activities={activities}
+                page={activityPage}
+                totalPages={activityTotalPages}
+                total={activityTotal}
+                onLoadMore={(p) => loadActivity(p)}
+              />
+            )}
           </Sub>
         );
       case "Orders":
         return (
           <Sub>
-            <OrdersTab
-              orders={orders}
-              total={ordersTotal}
-              page={ordersPage}
-              totalPages={ordersTotalPages}
-              onPage={(p) => void loadOrders(p)}
-              onStatusChange={handleUpdateOrderStatus}
-              query={orderQuery}
-              onQueryChange={setOrderQuery}
-              status={statusFilter}
-              onStatusFilter={(s) => {
-                setStatusFilter(s);
-                void loadOrders(1);
-              }}
-              onApply={() => void loadOrders(1)}
+            <AdminSubTabs
+              items={["Orders", "Finance"] as const}
+              value={ordersSection}
+              onChange={setOrdersSection}
+              label="Order sections"
             />
-            <FinanceTab stats={stats} />
+            {ordersSection === "Orders" ? (
+              <OrdersTab
+                orders={orders}
+                total={ordersTotal}
+                page={ordersPage}
+                totalPages={ordersTotalPages}
+                onPage={(p) => void loadOrders(p)}
+                onStatusChange={handleUpdateOrderStatus}
+                query={orderQuery}
+                onQueryChange={setOrderQuery}
+                status={statusFilter}
+                onStatusFilter={(s) => {
+                  setStatusFilter(s);
+                  void loadOrders(1);
+                }}
+                onApply={() => void loadOrders(1)}
+              />
+            ) : (
+              <FinanceTab stats={stats} orders={orders} />
+            )}
           </Sub>
         );
       case "Electronic Products":
@@ -1416,6 +1453,13 @@ function AdminConsole() {
       case "Content":
         return (
           <Sub>
+            <AdminSubTabs
+              items={["Services", "Journal", "Content"] as const}
+              value={contentSection}
+              onChange={setContentSection}
+              label="Content sections"
+            />
+            {contentSection === "Services" ? (
             <ServicesTab
               services={services}
               editing={editingService}
@@ -1428,6 +1472,8 @@ function AdminConsole() {
               onDelete={handleDeleteService}
               onToggleActive={(s) => void handleToggleServiceActive(s)}
             />
+            ) : null}
+            {contentSection === "Journal" ? (
             <JournalTab
               journals={journals}
               editorOpen={journalOpen}
@@ -1454,6 +1500,8 @@ function AdminConsole() {
               saving={saveSaving}
               onCancel={() => setJournalOpen(false)}
             />
+            ) : null}
+            {contentSection === "Content" ? (
             <ContentTab
               siteContent={siteContent}
               contentTitle={contentTitle}
@@ -1511,11 +1559,25 @@ function AdminConsole() {
               }}
               canDelete={canDelete}
             />
+            ) : null}
           </Sub>
         );
       case "Users":
         return (
           <Sub>
+            <AdminSubTabs
+              items={[
+                "Users",
+                "Projects",
+                "Robot Profiles",
+                "Messages",
+                "Logs",
+              ] as const}
+              value={usersSection}
+              onChange={setUsersSection}
+              label="User sections"
+            />
+            {usersSection === "Users" ? (
             <UsersSection
               users={users}
               total={usersTotal}
@@ -1532,9 +1594,22 @@ function AdminConsole() {
               onDeleteUser={handleDeleteUser}
               currentUserId={currentUser?.id ?? ""}
             />
-            {/* 2026-11-13 (batch 4): customer messages + newsletter
-                subscribers are about people, not company settings — moved
-                here from Settings (mirrors the website AdminPanel). */}
+            ) : null}
+            {usersSection === "Projects" ? (
+              <UserProfilesSection
+                kind="projects"
+                users={users}
+                canDelete={canDelete}
+              />
+            ) : null}
+            {usersSection === "Robot Profiles" ? (
+              <UserProfilesSection
+                kind="robots"
+                users={users}
+                canDelete={canDelete}
+              />
+            ) : null}
+            {usersSection === "Messages" ? (
             <MessagesTab
               messages={messages}
               total={messagesTotal}
@@ -1548,6 +1623,8 @@ function AdminConsole() {
               }}
               onMarkReplied={handleMarkReplied}
             />
+            ) : null}
+            {usersSection === "Logs" ? (
             <LogsTab
               crashes={crashReports}
               crashPage={crashReportPage}
@@ -1576,6 +1653,7 @@ function AdminConsole() {
               onDeleteProfileEntry={handleDeleteProfileEntry}
               canDelete={canDelete}
             />
+            ) : null}
           </Sub>
         );
       case "Settings":
@@ -1585,6 +1663,8 @@ function AdminConsole() {
               company={companyInfo}
               setCompany={setCompanyInfo}
               canDelete={canDelete}
+              section={settingsSection}
+              onSectionChange={setSettingsSection}
               onCompanySaved={async (next) => {
                 await saveCompanyInfo(next);
                 setCompanyInfo(next);
@@ -2122,20 +2202,19 @@ function OrdersTab({
             <Text className="text-xs font-black text-white">Apply</Text>
           </Pressable>
         </View>
-        <View className="mt-2 flex-row flex-wrap gap-2">
-          {(["", ...STATUSES] as const).map((s) => (
-            <Pressable
-              key={s || "all"}
-              onPress={() => onStatusFilter(s)}
-              className={`rounded-full px-3 py-1.5 ${status === s ? "bg-navy" : "border border-line bg-card"}`}
-            >
-              <Text
-                className={`text-xs font-bold capitalize ${status === s ? "text-white" : "text-muted"}`}
-              >
-                {s || "All"}
-              </Text>
-            </Pressable>
-          ))}
+        <View className="mt-2">
+          <AdminSubTabs
+            items={["All", "Pending", "Paid", "Fulfilled", "Cancelled"] as const}
+            value={
+              (status
+                ? status.charAt(0).toUpperCase() + status.slice(1)
+                : "All") as "All" | "Pending" | "Paid" | "Fulfilled" | "Cancelled"
+            }
+            onChange={(next) =>
+              onStatusFilter(next === "All" ? "" : next.toLowerCase())
+            }
+            label="Order status"
+          />
         </View>
       </View>
 
@@ -4881,6 +4960,70 @@ function UsersSection({
   );
 }
 
+// Flat profile views for the Users tab. The website keeps the same data inside
+// each user row; the app shows one profile kind at a time so the panel does not
+// stack three flex-1 scroll views on a phone.
+function UserProfilesSection({
+  kind,
+  users,
+  canDelete,
+}: {
+  kind: "projects" | "robots";
+  users: AdminUser[];
+  canDelete: boolean;
+}) {
+  const projects = kind === "projects";
+  return (
+    <ScrollView
+      className="flex-1"
+      contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
+    >
+      <Text className="font-display text-xl font-bold text-ink">
+        {projects ? "Project profiles" : "Robot profiles"}
+      </Text>
+      <Text className="mt-1 text-xs leading-5 text-muted">
+        {projects
+          ? "Per-user car and project profiles mirrored in car_profiles."
+          : "Per-user robot settings stored in robot_user_settings."}
+      </Text>
+      {users.length === 0 ? (
+        <Text className="py-8 text-center text-sm text-muted">
+          No users found.
+        </Text>
+      ) : (
+        users.map((user) => (
+          <View
+            key={user.id}
+            className="mt-3 rounded-xl border border-line bg-card p-3"
+          >
+            <Text className="text-sm font-bold text-ink" numberOfLines={1}>
+              {user.name || user.email}
+            </Text>
+            {user.name ? (
+              <Text className="text-xs text-muted" numberOfLines={1}>
+                {user.email}
+              </Text>
+            ) : null}
+            {projects ? (
+              <UserProjectProfileManager
+                userId={user.id}
+                email={user.email}
+                canDelete={canDelete}
+              />
+            ) : (
+              <UserRobotSettingsManager
+                userId={user.id}
+                email={user.email}
+                canDelete={canDelete}
+              />
+            )}
+          </View>
+        ))
+      )}
+    </ScrollView>
+  );
+}
+
 function ContentTab({
   siteContent,
   contentTitle,
@@ -5253,7 +5396,16 @@ function JournalTab({
   );
 }
 
-function FinanceTab({ stats }: { stats: DashboardStats | null }) {
+function FinanceTab({
+  stats,
+  orders,
+}: {
+  stats: DashboardStats | null;
+  orders: AdminOrder[];
+}) {
+  const [section, setSection] = useState<
+    "Overview" | "Transactions" | "Payments"
+  >("Overview");
   if (!stats) {
     return (
       <View className="flex-1 items-center justify-center p-6">
@@ -5274,10 +5426,19 @@ function FinanceTab({ stats }: { stats: DashboardStats | null }) {
       : "—";
 
   return (
-    <ScrollView
-      className="flex-1"
-      contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
-    >
+    <View className="flex-1">
+      <AdminSubTabs
+        items={["Overview", "Transactions", "Payments"] as const}
+        value={section}
+        onChange={setSection}
+        label="Finance sections"
+      />
+      <ScrollView
+        className="flex-1"
+        contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
+      >
+      {section === "Overview" ? (
+      <>
       {/* Revenue cards */}
       <View className="mb-4 flex-row flex-wrap gap-3">
         <StatCard label="Total Revenue" value={formatNPR(stats.revenue)} />
@@ -5347,7 +5508,91 @@ function FinanceTab({ stats }: { stats: DashboardStats | null }) {
           </View>
         </View>
       )}
-    </ScrollView>
+      </>
+      ) : null}
+
+      {section === "Transactions" ? (
+        <>
+          <Text className="font-display text-xl font-bold text-ink">
+            Transactions
+          </Text>
+          <Text className="mt-1 text-xs leading-5 text-muted">
+            The newest orders, with the payment provider the car/checkout used.
+          </Text>
+          {orders.length === 0 ? (
+            <Text className="py-8 text-center text-sm text-muted">
+              No transactions yet.
+            </Text>
+          ) : (
+            orders.map((order) => (
+              <View
+                key={order.id}
+                className="mt-3 rounded-xl border border-line bg-card p-4"
+              >
+                <View className="flex-row items-center justify-between gap-2">
+                  <Text className="text-sm font-bold text-ink" numberOfLines={1}>
+                    #{order.id.slice(0, 8).toUpperCase()}
+                  </Text>
+                  <Text className="shrink-0 text-sm font-black text-navy">
+                    {formatNPR(order.totalNpr)}
+                  </Text>
+                </View>
+                <Text className="mt-1 text-xs text-muted" numberOfLines={1}>
+                  {order.customerName} · {order.email}
+                </Text>
+                <Text className="mt-1 text-xs text-muted">
+                  {order.provider || "No provider"} · {order.status} ·{" "}
+                  {new Date(order.createdAt).toLocaleString()}
+                </Text>
+              </View>
+            ))
+          )}
+        </>
+      ) : null}
+
+      {section === "Payments" ? (
+        <>
+          <Text className="font-display text-xl font-bold text-ink">
+            Payments
+          </Text>
+          <Text className="mt-1 text-xs leading-5 text-muted">
+            Orders grouped by payment provider.
+          </Text>
+          {orders.length === 0 ? (
+            <Text className="py-8 text-center text-sm text-muted">
+              No payments recorded yet.
+            </Text>
+          ) : (
+            Array.from(
+              orders.reduce((map, order) => {
+                const key = order.provider || "No provider";
+                const current = map.get(key) ?? { count: 0, total: 0 };
+                current.count += 1;
+                current.total += order.totalNpr;
+                map.set(key, current);
+                return map;
+              }, new Map<string, { count: number; total: number }>()),
+            ).map(([provider, summary]) => (
+              <View
+                key={provider}
+                className="mt-3 flex-row items-center justify-between rounded-xl border border-line bg-card p-4"
+              >
+                <View className="min-w-0 flex-1">
+                  <Text className="text-sm font-bold text-ink">{provider}</Text>
+                  <Text className="text-xs text-muted">
+                    {summary.count} order{summary.count === 1 ? "" : "s"}
+                  </Text>
+                </View>
+                <Text className="shrink-0 text-sm font-black text-navy">
+                  {formatNPR(summary.total)}
+                </Text>
+              </View>
+            ))
+          )}
+        </>
+      ) : null}
+      </ScrollView>
+    </View>
   );
 }
 
@@ -5441,9 +5686,11 @@ function ActivityTab({
 // — Profile: User profiles + project entries
 // Each tab uses edit-button pattern: content is read-only by default;
 // tap "Edit" to make fields editable, tap again or "Done" to lock.
+// Mirrors the website's AdminLogsHub: activity, profiles, diagnostics.
 const LOG_SECTIONS = [
-  { id: "logs", label: "Logs" },
-  { id: "profile", label: "Profile" },
+  { id: "activity", label: "User activity" },
+  { id: "profiles", label: "User profiles" },
+  { id: "diagnostics", label: "Fleet diagnostics" },
 ] as const;
 
 type LogSection = (typeof LOG_SECTIONS)[number]["id"];
@@ -5503,7 +5750,7 @@ function LogsTab({
   onDeleteProfileEntry: (row: AdminProfileEntry) => void;
   canDelete: boolean;
 }) {
-  const [section, setSection] = useState<LogSection>("logs");
+  const [section, setSection] = useState<LogSection>("activity");
   return (
     <View className="flex-1">
       <View className="flex-row flex-wrap gap-2 px-4 pb-1 pt-3">
@@ -5529,7 +5776,30 @@ function LogsTab({
           </Pressable>
         ))}
       </View>
-      {section === "logs" && (
+      {section === "activity" && (
+        <UserActivityLogsTab
+          rows={userLogs}
+          page={userLogPage}
+          total={userLogTotal}
+          totalPages={userLogTotalPages}
+          onPage={onLoadUserLogs}
+          onDelete={onDeleteUserLog}
+          canDelete={canDelete}
+        />
+      )}
+      {section === "profiles" && (
+        <ProfileEntriesTab
+          entries={profileEntries}
+          types={profileEntryTypes}
+          page={profileEntryPage}
+          total={profileEntryTotal}
+          totalPages={profileEntryTotalPages}
+          onPage={onLoadProfileEntries}
+          onDelete={onDeleteProfileEntry}
+          canDelete={canDelete}
+        />
+      )}
+      {section === "diagnostics" && (
         <SystemLogsTab
           crashes={crashes}
           crashPage={crashPage}
@@ -5547,6 +5817,73 @@ function LogsTab({
         />
       )}
     </View>
+  );
+}
+
+function UserActivityLogsTab({
+  rows,
+  page,
+  total,
+  totalPages,
+  onPage,
+  onDelete,
+  canDelete,
+}: {
+  rows: AdminUserLog[];
+  page: number;
+  total: number;
+  totalPages: number;
+  onPage: (page: number) => void;
+  onDelete: (row: AdminUserLog) => void;
+  canDelete: boolean;
+}) {
+  return (
+    <ScrollView
+      className="flex-1"
+      contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
+    >
+      <Text className="font-display text-xl font-bold text-ink">
+        User activity ({total})
+      </Text>
+      <Text className="mt-1 text-xs leading-5 text-muted">
+        Every saved profile, placed order and status change, newest first.
+      </Text>
+      {rows.length === 0 ? (
+        <Text className="py-8 text-center text-sm text-muted">
+          No user activity recorded yet.
+        </Text>
+      ) : (
+        rows.map((row) => (
+          <View
+            key={row.id}
+            className="mt-3 rounded-xl border border-line bg-card p-4"
+          >
+            <Text className="text-sm font-bold text-ink" numberOfLines={1}>
+              {row.action}
+            </Text>
+            <Text className="mt-1 text-xs text-muted" numberOfLines={2}>
+              {row.entityType}
+              {row.entityId ? ` · ${row.entityId}` : ""}
+            </Text>
+            <Text className="mt-1 text-xs text-muted">
+              {new Date(row.createdAt).toLocaleString()}
+            </Text>
+            {canDelete ? (
+              <View className="mt-2 self-start">
+                <AdminAction
+                  onPress={() => onDelete(row)}
+                  label="Delete"
+                  tone="red"
+                />
+              </View>
+            ) : null}
+          </View>
+        ))
+      )}
+      {totalPages > 1 ? (
+        <AdminPager page={page} totalPages={totalPages} onPage={onPage} />
+      ) : null}
+    </ScrollView>
   );
 }
 
@@ -6110,12 +6447,16 @@ function SettingsTab({
   company,
   setCompany,
   canDelete,
+  section,
+  onSectionChange,
   onCompanySaved,
   onEditingChange,
 }: {
   company: AdminCompanyInfo | null;
   setCompany: (c: AdminCompanyInfo | null) => void;
   canDelete: boolean;
+  section: "Details" | "Contact" | "Social";
+  onSectionChange: (next: "Details" | "Contact" | "Social") => void;
   onCompanySaved: (next: AdminCompanyInfo) => void;
   onEditingChange: (v: boolean) => void;
 }) {
@@ -6138,6 +6479,12 @@ function SettingsTab({
       className="flex-1"
       contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
     >
+      <AdminSubTabs
+        items={["Details", "Contact", "Social"] as const}
+        value={section}
+        onChange={onSectionChange}
+        label="Company information sections"
+      />
       <Text className="font-display text-2xl font-bold tracking-tight text-ink">
         Settings
       </Text>
@@ -6147,6 +6494,7 @@ function SettingsTab({
       <CompanyInfoEditor
         company={company}
         setCompany={setCompany}
+        section={section}
         onSaved={onCompanySaved}
         inputClass={inputClass}
         onEditingChange={report("company")}
@@ -6176,12 +6524,14 @@ function SectionCard({
 function CompanyInfoEditor({
   company,
   setCompany,
+  section,
   onSaved,
   inputClass,
   onEditingChange,
 }: {
   company: AdminCompanyInfo | null;
   setCompany: (c: AdminCompanyInfo | null) => void;
+  section: "Details" | "Contact" | "Social";
   onSaved: (next: AdminCompanyInfo) => void;
   inputClass: string;
   onEditingChange: (v: boolean) => void;
@@ -6211,6 +6561,8 @@ function CompanyInfoEditor({
         <Text className="text-sm text-muted">Loading company info…</Text>
       ) : (
         <>
+          {section === "Details" ? (
+          <>
           <View className="mb-3 flex-row gap-3">
             <View className="flex-1">
               <Text className="mb-1 text-xs font-bold text-muted">Name</Text>
@@ -6261,6 +6613,10 @@ function CompanyInfoEditor({
               />
             </View>
           </View>
+          </>
+          ) : null}
+          {section === "Contact" ? (
+          <>
           <View className="mb-3 flex-row gap-3">
             <View className="flex-1">
               <Text className="mb-1 text-xs font-bold text-muted">Email</Text>
@@ -6284,6 +6640,10 @@ function CompanyInfoEditor({
               />
             </View>
           </View>
+          </>
+          ) : null}
+          {section === "Details" ? (
+          <>
           <View className="mb-3 flex-row gap-3">
             <View className="flex-1">
               <Text className="mb-1 text-xs font-bold text-muted">PAN</Text>
@@ -6306,6 +6666,10 @@ function CompanyInfoEditor({
               />
             </View>
           </View>
+          </>
+          ) : null}
+          {section === "Contact" ? (
+          <>
           <Text className="mb-1 text-xs font-bold text-muted">Description</Text>
           <TextInput
             value={company.description}
@@ -6315,6 +6679,10 @@ function CompanyInfoEditor({
             {...field}
             className={`mb-3 min-h-20 ${inputClass}`}
           />
+          </>
+          ) : null}
+          {section === "Social" ? (
+          <>
           {/* C5 (2026-09-23): socials + WhatsApp — shared with the website.
               Empty = that surface is hidden. WhatsApp is stored digits-only
               (country code + number, no '+'). */}
@@ -6389,6 +6757,8 @@ function CompanyInfoEditor({
             {...field}
             className={`mb-3 ${inputClass}`}
           />
+          </>
+          ) : null}
           <View className="flex-row items-center gap-3">
             <Pressable
               onPress={() => {
