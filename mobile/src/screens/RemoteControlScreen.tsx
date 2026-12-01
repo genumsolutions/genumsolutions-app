@@ -1493,54 +1493,41 @@ export function RemoteControlScreen({ navigation }: Props) {
               </Pressable>
             </View>
 
-            {/* Group 1 — Car connection: the car's three transport toggles
-                plus the app's auto-join rule, together. */}
-            <SettingsGroup title="Car connection">
-              {/* U-105 (owner 2026-10-13): the car's transport toggles replace the
-                removed parallel + power-save settings (`WIFICFG;PARALLEL` /
-                `WIFICFG;APSAVE` and their NVS keys are gone). Wi-Fi (`t_wifi`)
-                and Bluetooth (`t_bt`) can never BOTH be off — the car clamps a
-                both-off request, and here the toggle that would leave the pair
-                at two-OFFs is disabled. Each mirrors the car's NVS and rides to
-                DevicePrefs + cloud. (P3 2026-10-15: the third toggle here, the
-                CAR's boot auto-join, was removed — see below.) */}
-              <View className="mt-1 min-h-11 flex-row items-center justify-between">
-                <View className="flex-row items-center gap-2">
-                  <Feather name="wifi" size={14} color="#64748b" />
-                  <Text className="text-[10px] font-bold uppercase tracking-wide text-muted">
-                    Wi-Fi
-                  </Text>
-                </View>
-                <Switch
-                  value={hub.wifiEnabled === true}
-                  onValueChange={(on) => {
-                    feedbackTap();
-                    hub.setCarTransportToggle("WIFI", on);
-                  }}
-                  disabled={!linked || hub.btEnabled === false}
-                  trackColor={{ false: "#cbd5e1", true: "#1e3a8a" }}
-                  thumbColor="#ffffff"
-                  accessibilityLabel="Turn the car's Wi-Fi transport on or off"
-                />
-              </View>
+            {/* Group 1 — Car connection: the car's network rule plus the page
+                server.
 
-              <View className="mt-1 min-h-11 flex-row items-center justify-between">
-                <View className="flex-row items-center gap-2">
-                  <Feather name="bluetooth" size={14} color="#64748b" />
-                  <Text className="text-[10px] font-bold uppercase tracking-wide text-muted">
-                    Bluetooth
-                  </Text>
+                2026-12-01 (owner ruling): the Wi-Fi and Bluetooth transport
+                toggles are GONE from this menu. Link ownership is automatic —
+                the car offers both methods while it is free and turns the other
+                one fully off the moment a link is live — so there is nothing
+                left for the owner to switch, and a manual toggle could only
+                fight the arbitration. `WIFICFG;WIFI` / `WIFICFG;BT` stay as
+                debug commands over the link. */}
+            <SettingsGroup title="Car connection">
+              {/* Remembered network FIRST: it decides how the app finds the
+                car next boot. The car joins it when it is reachable, keeps its
+                own access point otherwise, and shows the choice on the OLED
+                immediately; with this OFF the car always boots to its own
+                hotspot. */}
+              <View className="mt-1 min-h-11 flex-row items-center justify-between gap-2">
+                <View className="min-w-0 flex-1 flex-row items-center gap-2">
+                  <Feather name="refresh-cw" size={14} color="#64748b" />
+                  <View className="min-w-0 flex-1">
+                    <Text className="text-[10px] font-bold uppercase tracking-wide text-muted">
+                      Remember last used router
+                    </Text>
+                  </View>
                 </View>
                 <Switch
-                  value={hub.btEnabled === true}
+                  value={autoJoinRouter}
                   onValueChange={(on) => {
                     feedbackTap();
-                    hub.setCarTransportToggle("BT", on);
+                    setAutoJoinRouter(on);
                   }}
-                  disabled={!linked || hub.wifiEnabled === false}
+                  disabled={!linked}
                   trackColor={{ false: "#cbd5e1", true: "#1e3a8a" }}
                   thumbColor="#ffffff"
-                  accessibilityLabel="Turn the car's Bluetooth transport on or off"
+                  accessibilityLabel="Remember the last used router at power-up; keep the car's own access point if it is unavailable"
                 />
               </View>
 
@@ -1572,29 +1559,6 @@ export function RemoteControlScreen({ navigation }: Props) {
                 />
               </View>
 
-              {/* The car checks the remembered router at boot and keeps its
-                own access point when the router is absent. */}
-              <View className="mt-1 min-h-11 flex-row items-center justify-between gap-2">
-                <View className="min-w-0 flex-1 flex-row items-center gap-2">
-                  <Feather name="refresh-cw" size={14} color="#64748b" />
-                  <View className="min-w-0 flex-1">
-                    <Text className="text-[10px] font-bold uppercase tracking-wide text-muted">
-                      Remember last used router
-                    </Text>
-                  </View>
-                </View>
-                <Switch
-                  value={autoJoinRouter}
-                  onValueChange={(on) => {
-                    feedbackTap();
-                    setAutoJoinRouter(on);
-                  }}
-                  disabled={!linked}
-                  trackColor={{ false: "#cbd5e1", true: "#1e3a8a" }}
-                  thumbColor="#ffffff"
-                  accessibilityLabel="Remember the last used router at power-up; keep the car's own access point if it is unavailable"
-                />
-              </View>
             </SettingsGroup>
 
             {/* Group 2 — Driving: steering limit + trim (2WD1M only). It

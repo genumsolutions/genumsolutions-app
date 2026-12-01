@@ -3988,7 +3988,13 @@ export function useControlHub(routeCategory?: string) {
     activeMode.transport.includes("classic-bt") ||
     activeMode.transport.includes("ble");
   const usesWifi = activeMode.transport.includes("wifi");
-  const canControl = connected || wifiConnected;
+  // 2026-12-01 (owner: "both stalling like stupid"): a link that is up while the
+  // car has stopped answering is NOT control. `carSilent` is the U-121 Phase D
+  // detector (~8 s without a STATE frame on a live link); leaving the deck
+  // enabled under it meant every press vanished into a dead car with no
+  // feedback — the stall the owner reported. The banner already names it; this
+  // makes the deck agree with the banner.
+  const canControl = (connected || wifiConnected) && !carSilent;
   const isDrone = activeCategory === "drones";
   const isNonRobocar = activeCategory !== "robocar";
   const is2wd1mActive = activeMode.controls.includes("drive-2wd1m");
