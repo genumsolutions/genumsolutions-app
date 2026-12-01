@@ -133,7 +133,7 @@ function clampStep(
   max: number,
   step: number,
 ): number {
-  const v = Math.round(value / step) * step;
+  const v = min + Math.round((value - min) / step) * step;
   return Math.max(min, Math.min(max, v));
 }
 
