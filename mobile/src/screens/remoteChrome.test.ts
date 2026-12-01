@@ -532,3 +532,35 @@ describe("U-124 ④ — the settings window fits its own content", () => {
     expect(screen).toContain("This erases saved Wi-Fi networks");
   });
 });
+
+// =====================================================================
+// 2026-12-01 (owner ruling, invariant 20) — the transport toggles are gone.
+//
+// Firmware 3.0.1 owns link arbitration: both methods are offered while the car
+// is free and the other one is switched off the moment a link is live. A manual
+// Wi-Fi/Bluetooth switch could only fight that, so the owner had them removed
+// from the remote settings. These rules pin the removal and the new order; they
+// were proven both ways (restore a switch → red).
+// =====================================================================
+describe("2026-12-01 — no transport toggles in the remote settings", () => {
+  it("the settings menu no longer sends WIFI/BT transport toggles", () => {
+    expect(screen).not.toContain('setCarTransportToggle("WIFI"');
+    expect(screen).not.toContain('setCarTransportToggle("BT"');
+    expect(screen).not.toContain("Turn the car's Wi-Fi transport on or off");
+    expect(screen).not.toContain("Turn the car's Bluetooth transport on or off");
+  });
+
+  it("the remembered-router rule leads the group, ahead of the webpage row", () => {
+    const router = screen.indexOf("Remember last used router");
+    const webpage = screen.indexOf(">Webpage<") >= 0
+      ? screen.indexOf(">Webpage<")
+      : screen.indexOf("Webpage");
+    expect(router).toBeGreaterThan(-1);
+    expect(webpage).toBeGreaterThan(-1);
+    expect(router).toBeLessThan(webpage);
+  });
+
+  it("a silent car disables the drive deck (the stall, not just a banner)", () => {
+    expect(hub).toContain("const canControl = (connected || wifiConnected) && !carSilent;");
+  });
+});
