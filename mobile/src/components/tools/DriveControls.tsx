@@ -28,7 +28,12 @@ import type { ComponentProps } from "react";
 import Slider from "@react-native-community/slider";
 import type { DriveControlsProps, SafetyLimits } from "./types";
 import { DRIVE_CMD_MIN_INTERVAL_MS } from "./controlConstants";
-import { SPEED_MIN } from "../../services/carProtocol";
+import {
+  SPEED_MAX,
+  SPEED_MIN,
+  SPEED_STEP,
+  quantizeSpeedToStep,
+} from "../../services/carProtocol";
 import { feedbackTap } from "../../services/hapticsService";
 
 type IconName = ComponentProps<typeof Feather>["name"];
@@ -47,7 +52,9 @@ function clampSpeed(v: number, l: SafetyLimits) {
   // (same constant the ESP remote's config.h uses), not a magic number.
   // What the strip shows is exactly what commitSpeed sends as SPD<n>;
   // nothing re-scales it between here and the car.
-  return Math.max(SPEED_MIN, Math.min(l.maxSpeed, Math.round(v)));
+  return quantizeSpeedToStep(
+    Math.max(SPEED_MIN, Math.min(Math.min(l.maxSpeed, SPEED_MAX), v)),
+  );
 }
 function clampSigned(v: number, l: SafetyLimits) {
   return Math.max(-l.maxSignedDrive, Math.min(l.maxSignedDrive, Math.round(v)));
@@ -1073,8 +1080,8 @@ export function DriveControls({
           <Slider
             value={speed}
             minimumValue={SPEED_MIN}
-            maximumValue={255}
-            step={5}
+            maximumValue={SPEED_MAX}
+            step={SPEED_STEP}
             onValueChange={(v: number) => onSpeed(clampSpeed(v, limits))}
             disabled={!canControl}
             minimumTrackTintColor="#1e3a8a"
@@ -1083,12 +1090,12 @@ export function DriveControls({
           />
           <View className="mt-1 flex-row items-center justify-center gap-3">
             <MiniStepperBtn
-              onPress={() => onSpeed(clampSpeed(speed - 5, limits))}
+              onPress={() => onSpeed(clampSpeed(speed - SPEED_STEP, limits))}
               disabled={!canControl}
               icon="minus"
             />
             <MiniStepperBtn
-              onPress={() => onSpeed(clampSpeed(speed + 5, limits))}
+              onPress={() => onSpeed(clampSpeed(speed + SPEED_STEP, limits))}
               disabled={!canControl}
               icon="plus"
             />
