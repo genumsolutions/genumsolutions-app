@@ -3,19 +3,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // ── state lives inside vi.hoisted so the (hoisted) vi.mock factories can
 // reference it (outer consts are in the temporal dead zone at mock setup). ──
 const serviceMocks = vi.hoisted(() => {
-  const getUser = vi.fn();
+  const getUser = vi.fn<
+    () => Promise<{ data: { user: { id: string } | null } }>
+  >();
   const upsert = vi.fn();
   const del = vi.fn();
   const order = vi.fn();
   const createClient = vi.fn();
-  getUser.mockImplementation(async () => ({
-    data: { user: { id: "user-1" } },
-  }));
   upsert.mockImplementation(async () => ({ error: null }));
   del.mockImplementation(async () => ({ error: null }));
   order.mockImplementation(async () => ({ data: [], error: null }));
   const client = {
-    auth: { getUser: (...a: unknown[]) => getUser(...a) },
+    auth: { getUser: () => getUser() },
     from: () => ({
       select: () => ({
         eq: () => ({ order: (...o: unknown[]) => order(...o) }),
@@ -28,12 +27,19 @@ const serviceMocks = vi.hoisted(() => {
   return { getUser, upsert, del, order, createClient, client };
 });
 
+const storageMocks = vi.hoisted(() => ({
+  getItem: vi.fn<(key: string) => Promise<string | null>>(),
+  setItem: vi.fn<(key: string, value: string) => Promise<void>>(),
+  removeItem: vi.fn<(key: string) => Promise<void>>(),
+}));
+
 import type { DevicePrefs } from "../components/tools/types";
 
 vi.mock("@react-native-async-storage/async-storage", () => ({
   default: {
-    getItem: vi.fn(async () => null),
-    setItem: vi.fn(async () => {}),
+    getItem: (key: string) => storageMocks.getItem(key),
+    setItem: (key: string, value: string) => storageMocks.setItem(key, value),
+    removeItem: (key: string) => storageMocks.removeItem(key),
   },
 }));
 
@@ -50,6 +56,9 @@ import {
   fetchCarProfiles,
   saveCarProfile,
   deleteCarProfile,
+  queuePendingCarProfileDelete,
+  flushPendingCarProfileDeletes,
+  CAR_PROFILE_DELETE_PENDING_KEY,
   pickBestRouter,
   prefsFromCloudSettings,
   isFreshDefaultPrefs,
@@ -60,6 +69,12 @@ import {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  storageMocks.getItem.mockResolvedValue(null);
+  storageMocks.setItem.mockResolvedValue(undefined);
+  storageMocks.removeItem.mockResolvedValue(undefined);
+  serviceMocks.getUser.mockResolvedValue({
+    data: { user: { id: "user-1" } },
+  });
 });
 
 describe("resolveProfileKey", () => {
@@ -362,6 +377,32 @@ describe("cloud sync", () => {
     const res = await deleteCarProfile("fw:1A2B3C");
     expect(res.ok).toBe(true);
     expect(serviceMocks.del).toHaveBeenCalledTimes(1);
+  });
+
+  it("deleteCarProfile never deletes with an empty user id", async () => {
+    serviceMocks.getUser.mockResolvedValue({ data: { user: null } });
+    const res = await deleteCarProfile("fw:1A2B3C");
+    expect(res).toEqual({
+      ok: false,
+      offline: true,
+      error: "Not signed in.",
+    });
+    expect(serviceMocks.del).not.toHaveBeenCalled();
+  });
+
+  it("queues and flushes a pending cloud delete once", async () => {
+    storageMocks.getItem.mockResolvedValue(
+      JSON.stringify(["fw:1A2B3C"]),
+    );
+    const first = await flushPendingCarProfileDeletes();
+    expect(first).toEqual({ flushed: 1, offline: false });
+    expect(serviceMocks.del).toHaveBeenCalledTimes(1);
+    expect(storageMocks.removeItem).toHaveBeenCalledWith(
+      CAR_PROFILE_DELETE_PENDING_KEY,
+    );
+
+    await queuePendingCarProfileDelete("fw:1A2B3C");
+    expect(storageMocks.setItem).toHaveBeenCalled();
   });
 });
 

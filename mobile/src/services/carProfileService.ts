@@ -515,13 +515,17 @@ export async function saveCarProfile(
 /** Delete one profile row for the signed-in user. */
 export async function deleteCarProfile(
   profileKey: string,
-): Promise<{ ok: boolean; error?: string }> {
+): Promise<{ ok: boolean; error?: string; offline?: boolean }> {
   try {
+    const userId = await currentUserId();
+    if (!userId) {
+      return { ok: false, offline: true, error: "Not signed in." };
+    }
     const { error } = await supabase
       .from("car_profiles")
       .delete()
       .eq("profile_key", profileKey)
-      .eq("user_id", await currentUserId());
+      .eq("user_id", userId);
     if (error)
       return { ok: false, error: error.message || "Could not delete." };
     const { rows } = await fetchCarProfiles();
@@ -532,5 +536,72 @@ export async function deleteCarProfile(
       ok: false,
       error: e instanceof Error ? e.message : "Could not delete.",
     };
+  }
+}
+
+export const CAR_PROFILE_DELETE_PENDING_KEY =
+  "genum.carProfile.delete.pending";
+
+export async function queuePendingCarProfileDelete(
+  profileKey: string,
+): Promise<void> {
+  if (!profileKey) return;
+  try {
+    const raw = await AsyncStorage.getItem(CAR_PROFILE_DELETE_PENDING_KEY);
+    const parsed = raw ? (JSON.parse(raw) as unknown) : [];
+    const pending = Array.isArray(parsed)
+      ? parsed.filter((key): key is string => typeof key === "string")
+      : [];
+    if (!pending.includes(profileKey)) {
+      await AsyncStorage.setItem(
+        CAR_PROFILE_DELETE_PENDING_KEY,
+        JSON.stringify([...pending, profileKey]),
+      );
+    }
+  } catch {
+    await AsyncStorage.setItem(
+      CAR_PROFILE_DELETE_PENDING_KEY,
+      JSON.stringify([profileKey]),
+    ).catch(() => {});
+  }
+}
+
+export async function flushPendingCarProfileDeletes(): Promise<{
+  flushed: number;
+  offline: boolean;
+}> {
+  try {
+    const raw = await AsyncStorage.getItem(CAR_PROFILE_DELETE_PENDING_KEY);
+    if (!raw) return { flushed: 0, offline: false };
+    const parsed = JSON.parse(raw) as unknown;
+    const pending = Array.isArray(parsed)
+      ? parsed.filter((key): key is string => typeof key === "string")
+      : [];
+    if (!pending.length) return { flushed: 0, offline: false };
+
+    const remaining: string[] = [];
+    let flushed = 0;
+    let offline = false;
+    for (const profileKey of pending) {
+      const result = await deleteCarProfile(profileKey);
+      if (result.ok) {
+        flushed += 1;
+      } else {
+        remaining.push(profileKey);
+        if (result.offline) offline = true;
+      }
+    }
+
+    if (remaining.length) {
+      await AsyncStorage.setItem(
+        CAR_PROFILE_DELETE_PENDING_KEY,
+        JSON.stringify(remaining),
+      );
+    } else {
+      await AsyncStorage.removeItem(CAR_PROFILE_DELETE_PENDING_KEY);
+    }
+    return { flushed, offline };
+  } catch {
+    return { flushed: 0, offline: true };
   }
 }

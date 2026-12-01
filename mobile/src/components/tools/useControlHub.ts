@@ -45,6 +45,9 @@ import {
   isFreshDefaultPrefs,
   mergeCloudProfile,
   saveCarProfile,
+  deleteCarProfile,
+  flushPendingCarProfileDeletes,
+  queuePendingCarProfileDelete,
   type ProfileSyncState,
   type CarProfileCloudRecord,
 } from "../../services/carProfileService";
@@ -3922,7 +3925,16 @@ export function useControlHub(routeCategory?: string) {
         }
       }
 
-      // 2) Clear local car-related AsyncStorage keys.
+      // 2) Delete the cloud profile after the car accepts the wipe. Queue the
+      // key when signed out or offline so the next successful link retries.
+      if (profileKey) {
+        const deletion = await deleteCarProfile(profileKey);
+        if (!deletion.ok) {
+          await queuePendingCarProfileDelete(profileKey);
+        }
+      }
+
+      // 3) Clear local car-related AsyncStorage keys.
       //
       // T7 (reset-car round): the per-device prefs index MUST be read before
       // the removal pass below. It used to be read afterwards, when
@@ -3981,6 +3993,11 @@ export function useControlHub(routeCategory?: string) {
         error: e instanceof Error ? e.message : "Reset failed",
       };
     }
+  }, [connected, wifiConnected, profileKey]);
+
+  useEffect(() => {
+    if (!connected && !wifiConnected && !bleService.isConnected) return;
+    void flushPendingCarProfileDeletes();
   }, [connected, wifiConnected]);
 
   // Derived helpers
