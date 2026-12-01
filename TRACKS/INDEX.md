@@ -1,5 +1,12 @@
 # genumsolutions-app TRACKS — app·website sync 2026-09-18
 
+> **2026-12-01 — 3.0.2 app/firmware handoff:** source-complete but no physical
+> bench acceptance yet. The app now sends `LINK;DROP` before deliberate
+> Bluetooth/Wi-Fi teardown, and the link manager releases the previous app
+> transport before activating a new method. This prevents stale dual-link UI
+> and gives both firmware trees an immediate loss edge. Also recheck the 1067
+> app tests and 3.0.2 firmware contract/syntax gates before device testing.
+
 > ✅ **2026-10-25 (latest) — U-124 SHIPPED (JS-only → same-version OTA 3.2.7/60;
 > car half = ONE firmware line, FW **1.3.18**, UNFLASHED): the connect-outcome
 > fix, the re-measured chrome, and *"the ip is not hidden anywhere … fix these

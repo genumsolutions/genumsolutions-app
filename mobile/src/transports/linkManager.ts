@@ -286,9 +286,18 @@ export class LinkManager {
     }
     const merged = this.options.get(id) ?? {};
 
-    // U-105: no teardown of the previously active link — both transports may
-    // stay live at once. (The old `allowParallel ? keep : disconnect` policy
-    // and its `previous.disconnect()` call were removed with the setting.)
+    // One active transport: switching methods is an explicit owner handoff.
+    // Tell the previous transport first so the car can release its link state
+    // immediately, then close the app/socket side to prevent stale rows.
+    const previous = this.getActive();
+    if (previous && previous.id !== id) {
+      try {
+        await previous.sendLine("LINK;DROP");
+      } catch {
+        /* the previous link may already be dead */
+      }
+      await previous.disconnect().catch(() => {});
+    }
     this.detach();
     this.activeId = id;
     this.error = null;

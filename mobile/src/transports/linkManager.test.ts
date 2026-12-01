@@ -76,7 +76,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("LinkManager — selected transport routes, links stay additive (U-105)", () => {
+describe("LinkManager — selected transport routes, one active link", () => {
   it("routes sendLine only to the selected transport", async () => {
     const m = new LinkManager();
     const bt = fakeTransport("bt-classic");
@@ -93,10 +93,10 @@ describe("LinkManager — selected transport routes, links stay additive (U-105)
     await m.sendLine("B");
     expect(wifi.sent).toEqual(["B"]);
     // The BT link must not receive traffic once WiFi is selected.
-    expect(bt.sent).toEqual(["F"]);
+    expect(bt.sent).toEqual(["F", "LINK;DROP"]);
   });
 
-  it("keeps the previous link LIVE when switching (additive, U-105)", async () => {
+  it("releases the previous link when switching", async () => {
     const m = new LinkManager();
     const bt = fakeTransport("bt-classic");
     const wifi = fakeTransport("wifi-ap-ws");
@@ -106,12 +106,9 @@ describe("LinkManager — selected transport routes, links stay additive (U-105)
     await m.activate("bt-classic");
     await m.activate("wifi-ap-ws");
 
-    // U-105 (1.3.5): selecting a transport is ADDITIVE — the old
-    // one-active-link teardown (`allowParallel ? keep : drop` + the
-    // parallel/power-save settings) is gone, so Bluetooth is NOT torn down
-    // when Wi-Fi becomes the routing link. Both stay open at once; the car
-    // keeps both transports live simultaneously by design.
-    expect(bt.disconnects).toBe(0);
+    // 2026-12-01: selecting one transport is a handoff. The previous app
+    // transport is disconnected before the next one becomes active.
+    expect(bt.disconnects).toBe(1);
     expect(m.getActive()?.id).toBe("wifi-ap-ws");
   });
 
@@ -121,7 +118,7 @@ describe("LinkManager — selected transport routes, links stay additive (U-105)
     await expect(m.sendLine("F")).rejects.toThrow(/No active connection/i);
   });
 
-  it("never tears a link down — switching back and forth keeps BOTH up (U-105)", async () => {
+  it("switching methods releases the previous app transport", async () => {
     const m = new LinkManager();
     const bt = fakeTransport("bt-classic");
     const wifi = fakeTransport("wifi-ap-ws");
@@ -130,14 +127,12 @@ describe("LinkManager — selected transport routes, links stay additive (U-105)
 
     await m.activate("bt-classic");
     await m.activate("wifi-ap-ws");
-    // The previous link is NOT torn down — both stay live.
-    expect(bt.disconnects).toBe(0);
+    expect(bt.disconnects).toBe(1);
     expect(m.getActive()?.id).toBe("wifi-ap-ws");
 
-    // Switching back to Bluetooth likewise leaves Wi-Fi open: no teardown,
-    // no `setAllowParallel` preference to consult (it no longer exists).
+    // Switching back also releases Wi-Fi before Bluetooth becomes active.
     await m.activate("bt-classic");
-    expect(wifi.disconnects).toBe(0);
+    expect(wifi.disconnects).toBe(1);
     expect(m.getActive()?.id).toBe("bt-classic");
   });
 
@@ -304,7 +299,7 @@ describe("LinkManager — adopt() (F-17 bridge: hub already dialed, no re-dial)"
     expect(m.getState().id).toBe("wifi-ap-ws");
   });
 
-  it("never evicts a previous explicit link when adopting a new one", async () => {
+  it("handoffs a previous explicit link when adopting a new one", async () => {
     const m = new LinkManager();
     const bt = fakeTransport("bt-classic");
     const wifi = fakeTransport("wifi-ap-ws");
@@ -314,9 +309,8 @@ describe("LinkManager — adopt() (F-17 bridge: hub already dialed, no re-dial)"
     await m.activate("bt-classic"); // manager dialed this one
     await m.adopt("wifi-ap-ws"); // bridge brought WiFi up
 
-    // U-105: adopt is additive like activate — the previously dialed link
-    // stays up (no one-active-link eviction).
-    expect(bt.disconnects).toBe(0);
+    // 2026-12-01: adoption is a handoff, not parallel ownership.
+    expect(bt.disconnects).toBe(1);
     expect(m.getActive()?.id).toBe("wifi-ap-ws");
   });
 

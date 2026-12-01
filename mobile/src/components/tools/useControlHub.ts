@@ -2761,6 +2761,11 @@ export function useControlHub(routeCategory?: string) {
     // Safe-stop: send stop commands before closing (only over the live socket).
     if (wifiService.isConnected) {
       try {
+        await wifiService.sendLine("LINK;DROP;WIFI");
+      } catch {
+        /* ignore — link may already be dead */
+      }
+      try {
         await wifiService.sendLine("S");
       } catch {
         /* ignore — link may already be dead */
@@ -2816,6 +2821,11 @@ export function useControlHub(routeCategory?: string) {
     try {
       // Safe-stop: neutral commands over each LIVE BT transport before closing.
       if (sppService.isConnected) {
+        try {
+          await sppService.sendLine("LINK;DROP;BT");
+        } catch {
+          /* ignore — link may already be dead */
+        }
         try {
           await sppService.sendLine("S");
         } catch {
@@ -3130,6 +3140,11 @@ export function useControlHub(routeCategory?: string) {
     wifiService.markManualClose();
     // Safe-stop: send neutral commands over every live transport.
     try {
+      await sppService.sendLine("LINK;DROP;BT");
+    } catch {
+      /* ignore */
+    }
+    try {
       await sppService.sendLine("SPD0");
     } catch {
       /* ignore */
@@ -3153,6 +3168,11 @@ export function useControlHub(routeCategory?: string) {
       await bleService.disconnect();
     }
     if (wifiService.isConnected) {
+      try {
+        await wifiService.sendLine("LINK;DROP;WIFI");
+      } catch {
+        /* ignore */
+      }
       try {
         await wifiService.sendLine("SPD0");
       } catch {
