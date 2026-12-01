@@ -99,6 +99,10 @@ import {
 import { deriveRouters } from "./connection/routerMemory";
 import { isCarApGateway } from "./connection/dial";
 import {
+  createFactoryResetAck,
+  type FactoryResetAck,
+} from "./factoryResetAck";
+import {
   isAllowedDriveStatus,
   statusToDirection,
   quantizeSpeedToStep,
@@ -769,6 +773,10 @@ export function useControlHub(routeCategory?: string) {
 
   const mountedRef = useRef(true);
   const manualCloseRef = useRef(false);
+  // T10 (2026-12-02): one pending FACTORY;RESET acknowledgement at a time.
+  // The car answers on REPLY=FACTORY;CLEARED; the reset path waits for it
+  // before deleting cloud/local data or reporting success.
+  const factoryResetAckRef = useRef<FactoryResetAck | null>(null);
   const disconnectingRef = useRef(false);
   const lastDriveCmdAtRef = useRef<Record<string, number>>({});
   const connectionMsgTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
@@ -1694,6 +1702,10 @@ export function useControlHub(routeCategory?: string) {
       // car's own AP. The car keeps every transport live; the next
       // STATE;IP= broadcasts the router IP for the user to dial.
       if (t.reply) {
+        // T10: the car's FACTORY;RESET confirmation. Consumed here (not by the
+        // WIFICFG/router/log handlers) so the reset flow can gate its writes
+        // on the car's own acknowledgement.
+        factoryResetAckRef.current?.handleReply(t.reply);
         // D2 (U-68): the car answers router commands in the SAME `REPLY=` slot
         // as the legacy WIFICFG replies. Both are offered to both consumers:
         // the WIFICFG handler ignores what it does not own, and the router
@@ -3965,31 +3977,71 @@ export function useControlHub(routeCategory?: string) {
     error?: string;
   }> => {
     try {
-      // 1) Send FACTORY;RESET to the car if connected.
+      // 1) Send FACTORY;RESET to every live transport, then wait for the car's
+      // own FACTORY;CLEARED reply. A successful socket write is not proof that
+      // the car wiped anything, so neither the cloud row nor local data may be
+      // deleted until the car confirms.
+      const targets: Array<{ label: string; send: () => Promise<void> }> = [];
       if (connected) {
-        try {
-          await sppService.sendLine(FACTORY_RESET_LINE).catch(() => {});
-        } catch {
-          /* ignore send failure */
-        }
+        targets.push({
+          label: "Bluetooth",
+          send: () => sppService.sendLine(FACTORY_RESET_LINE),
+        });
       }
       if (wifiConnected) {
-        try {
-          await wifiService.sendLine(FACTORY_RESET_LINE).catch(() => {});
-        } catch {
-          /* ignore send failure */
-        }
+        targets.push({
+          label: "Wi-Fi",
+          send: () => wifiService.sendLine(FACTORY_RESET_LINE),
+        });
       }
       if (bleService.isConnected) {
-        try {
-          await bleService.sendLine(FACTORY_RESET_LINE).catch(() => {});
-        } catch {
-          /* ignore send failure */
+        targets.push({
+          label: "Bluetooth LE",
+          send: () => bleService.sendLine(FACTORY_RESET_LINE),
+        });
+      }
+      if (targets.length === 0) {
+        return { ok: false, error: "Connect to the car before resetting it." };
+      }
+
+      const ack = createFactoryResetAck();
+      factoryResetAckRef.current = ack;
+      let delivered = 0;
+      const sendFailures: string[] = [];
+      try {
+        for (const target of targets) {
+          try {
+            await target.send();
+            delivered += 1;
+          } catch (e) {
+            sendFailures.push(
+              `${target.label}: ${e instanceof Error ? e.message : "send failed"}`,
+            );
+          }
+        }
+        if (delivered === 0) {
+          return {
+            ok: false,
+            error: `Could not send the reset command to the car (${sendFailures.join("; ")}).`,
+          };
+        }
+        const confirmed = await ack.promise;
+        if (!confirmed) {
+          return {
+            ok: false,
+            error:
+              "The car did not confirm the reset. Nothing was deleted; reconnect and try again.",
+          };
+        }
+      } finally {
+        ack.dispose();
+        if (factoryResetAckRef.current === ack) {
+          factoryResetAckRef.current = null;
         }
       }
 
-      // 2) Delete the cloud profile after the car accepts the wipe. Queue the
-      // key when signed out or offline so the next successful link retries.
+      // 2) Only a confirmed wipe deletes the cloud profile. Queue the key when
+      // signed out or offline so the next successful link retries.
       if (profileKey) {
         const deletion = await deleteCarProfile(profileKey);
         if (!deletion.ok) {
