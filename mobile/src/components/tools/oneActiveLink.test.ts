@@ -1,14 +1,6 @@
 // =====================================================================
-// U-105 (1.3.5) — both transports stay live; there is no teardown; the three
-// car-side toggles ride.
-//
-// U-98 (2026-10-03) introduced ONE active link: a Wi-Fi connect tore the
-// Bluetooth SPP socket down (and vice versa) because the OLD firmware
-// arbitrated transports. The owner ruled that whole design out in the
-// 2026-10-12/13 Q&A: "keep both" — the car keeps Bluetooth + Wi-Fi live
-// SIMULTANEOUSLY by default, and `WIFICFG;PARALLEL` / `WIFICFG;APSAVE` (the
-// settings that relaxed/restored the teardown) are REMOVED entirely, replaced
-// by `WIFICFG;WIFI;ON|OFF` / `WIFICFG;BT;ON|OFF` / `WIFICFG;AUTOJOIN;ON|OFF`.
+// Exclusive transport handoff: the firmware owns one transport at a time, so
+// the app must release the current link before dialing the alternate method.
 //
 // WHICH VIEW THIS READS, and why (F-83): the RAW TypeScript source of
 // `useControlHub.ts`, with block and line comments stripped. These rules are
@@ -71,39 +63,50 @@ function sppStatusCases(): string[] {
     .map((c) => c.split(/case "|default:/)[0] ?? c);
 }
 
-describe("U-105 — the one-active-link teardown is GONE (both transports stay live)", () => {
+describe("exclusive transport handoff", () => {
   it("has sources to check (the rules must not pass vacuously)", () => {
     expect(code.length).toBeGreaterThan(1000);
     expect(body("handleConnect", "handleSppsRetry").length).toBeGreaterThan(
       100,
     );
+    expect(
+      body("handleWifiConnect", "handleWifiDisconnect").length,
+    ).toBeGreaterThan(100);
     expect(sppStatusCases().length).toBeGreaterThanOrEqual(3);
   });
 
-  it("the hub defines no teardown helper at all", () => {
-    // U-98's `dropBluetoothForWifi` and U-100's `allowParallelLinksRef` gates
-    // are DELETED with the parallel/power-save settings — their whole job was
-    // "tear the other link down". An empty search is the honest assertion:
-    // reintroducing either symbol breaks this rule.
-    expect(code).not.toContain("const dropBluetoothForWifi =");
-    expect(code).not.toContain("dropBluetoothForWifi()");
-    expect(code).not.toContain("allowParallelLinksRef");
-    expect(code).not.toContain("setAllowParallel");
-  });
-
-  it("raising Bluetooth never disconnects an open Wi-Fi socket", () => {
-    // The old BT-connect success path ran `wifiService.disconnect()` +
-    // `setWifiConnected(false)` behind `!allowParallelLinksRef.current`. Under
-    // U-105 the BT connect body must not touch the Wi-Fi socket at all.
+  it("Bluetooth handoff closes Wi-Fi before attempting the SPP dial", () => {
     const connectBody = body("handleConnect", "handleSppsRetry");
-    expect(connectBody).toContain(
-      'showConnectionMessage(`Connected to ${device.name}`, "success")',
+    const closeAt = connectBody.indexOf("await closeWifiForHandoff()");
+    const dialAt = connectBody.indexOf(
+      "await sppService.connect(device.address)",
     );
-    expect(connectBody).not.toContain("wifiService.disconnect()");
-    expect(connectBody).not.toContain("setWifiConnected(false)");
+    expect(closeAt).toBeGreaterThan(-1);
+    expect(dialAt).toBeGreaterThan(closeAt);
+    expect(connectBody).toContain("await waitForTransportHandoff()");
   });
 
-  it("the Bluetooth handler clears the link truth only when Bluetooth IS the link", () => {
+  it("Wi-Fi handoff closes Bluetooth before opening the WebSocket", () => {
+    const connectBody = body("handleWifiConnect", "handleWifiDisconnect");
+    const closeAt = connectBody.indexOf("await closeBluetoothForHandoff()");
+    const dialAt = connectBody.indexOf("await wifiService.connect(wsUrl)");
+    expect(closeAt).toBeGreaterThan(-1);
+    expect(dialAt).toBeGreaterThan(closeAt);
+    expect(connectBody).toContain("await waitForTransportHandoff()");
+  });
+
+  it("handoff sends the safety stop, marks the close manual, and closes each radio", () => {
+    expect(code).toContain("wifiService.markManualClose();");
+    expect(code).toContain("sppService.manualClose = true;");
+    expect(code).toContain('"LINK;DROP;WIFI"');
+    expect(code).toContain('"LINK;DROP;BT"');
+    expect(code).toContain('"SPD0"');
+    expect(code).toContain("await wifiService.disconnect();");
+    expect(code).toContain("await sppService.disconnect();");
+    expect(code).toContain("await bleService.disconnect();");
+  });
+
+  it("the Bluetooth handler clears link truth only when Bluetooth is the remaining link", () => {
     // Every SPP case that clears `connected`/`linkVerified` must sit behind
     // `!wifiService.isConnected`: a FAILED Bluetooth attempt leaves the Wi-Fi
     // socket up, and no Wi-Fi connect path tears SPP down anymore — but that

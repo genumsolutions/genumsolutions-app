@@ -103,7 +103,7 @@ import {
 } from "./index";
 import { ActionButton, ConnectionCard, InlineMessage } from "./ConnectionCard";
 import { WifiPanel } from "./WifiPanel";
-import { describeSecondLink } from "./linkOrder";
+import { describeTransportSwitch } from "./linkOrder";
 import { CAR_MDNS_HOST } from "./discoveryPlan";
 import { isCarPageReachable } from "../CarPageServingState";
 import type { useControlHub } from "../useControlHub";
@@ -217,8 +217,7 @@ export function ConnectionSection({
     sppDevices,
     sppSupported,
     wifiConnected,
-    // P3: the second-link raise is derived from the hub's live link facts —
-    // which transport is in flight and what the car said about it.
+    // P3: the in-flight transport switch is derived from the hub's live facts.
     btLinked,
     connecting,
     connectingAddress,
@@ -242,10 +241,6 @@ export function ConnectionSection({
     // included (the Remote chrome chip hides for the same reason).
     carPageServing,
     wifiEnabled,
-    // P5 (firmware 1.3.13): the car's LINK-CAPACITY verdict. `false` = the car
-    // itself refused a second link; `null`/`true` = nothing denied (F-88:
-    // an absent field means CAPABLE — this gate never reads a mere null).
-    linkCap,
     linkVerified,
     error: hubError,
     handleScan,
@@ -301,27 +296,11 @@ export function ConnectionSection({
   // ---- the ONE truth about the link -------------------------------------
   const btLive = sppStatus === "connected";
   const anyLink = btLive || wifiConnected;
-  // P5 (owner item F, 2026-10-17 / firmware 1.3.13): the car's own admission
-  // verdict. When the car REPORTED that it cannot host a second link
-  // (`linkCap === false`, strict — F-88: absent means capable) and exactly one
-  // link is live (`btLive !== wifiConnected`), the next connect action would
-  // raise the SECOND transport the car just refused. Disabling that action
-  // with the car's own reason (the model's `targetUnavailableReason`) is
-  // cheaper than starting an MQTT-refused dial; re-connecting the link that is
-  // live, and the FIRST connect when nothing is up, are never gated — the car
-  // never refuses those.
-  const secondLinkRefused = linkCap === false && btLive !== wifiConnected;
-  // P3 (owner item A, 2026-10-17): the in-flight SECOND raise, described —
-  // "Wi-Fi coming up…" while it negotiates, and the CAR's own refusal as
-  // soon as its LINKCAP latch reports it (a raise pending beside a refusal
-  // verdict will not open; saying so beats waiting for the native failure).
-  // Zero or two links live ⇒ there is no second raise ⇒ the line is null.
-  const secondLink = describeSecondLink({
+  const transportSwitch = describeTransportSwitch({
     btLinked,
     wifiConnected,
     connecting,
     connectingAddress,
-    linkCap,
   });
   const reportedIp = telemetry.ip ?? null;
   // Car truth first (what the car is broadcasting right now), then the SSID it
@@ -689,20 +668,15 @@ export function ConnectionSection({
             carOnRouter={carOnRouter}
             sppSupported={sppSupported}
             sppStatus={sppStatus}
-            secondLinkRefused={secondLinkRefused}
             onScanBluetooth={() => void scanBluetooth()}
             onConnectBluetooth={connectBluetooth}
             onConnectWifi={connectWifi}
           />
         ) : null}
 
-        {/* P3: the in-flight second-link raise, named while it runs. Tone
-            follows the car's verdict: a REPORTED refusal (F-88: only an
-            explicit `false` can say this) is an error, a plain pending raise
-            is information. */}
-        {secondLink.line ? (
-          <InlineMessage tone={secondLink.refusedByCar ? "error" : "info"}>
-            {secondLink.line}
+        {transportSwitch.line ? (
+          <InlineMessage tone="info">
+            {transportSwitch.line}
           </InlineMessage>
         ) : null}
 
@@ -1230,7 +1204,6 @@ function MethodSetup({
   carOnRouter,
   sppSupported,
   sppStatus,
-  secondLinkRefused,
   onScanBluetooth,
   onConnectBluetooth,
   onConnectWifi,
@@ -1241,8 +1214,6 @@ function MethodSetup({
   carOnRouter: boolean;
   sppSupported: boolean;
   sppStatus: string;
-  /** P5: the raise this card offers would be the car-refused SECOND link. */
-  secondLinkRefused: boolean;
   onScanBluetooth: () => void;
   onConnectBluetooth: (
     address: string,
@@ -1270,7 +1241,6 @@ function MethodSetup({
         carOnRouter={carOnRouter}
         sppSupported={sppSupported}
         sppStatus={sppStatus}
-        secondLinkRefused={secondLinkRefused}
         onScanBluetooth={onScanBluetooth}
         onConnectBluetooth={onConnectBluetooth}
         onConnectWifi={onConnectWifi}
@@ -1297,7 +1267,6 @@ function TargetBody({
   carOnRouter,
   sppSupported,
   sppStatus,
-  secondLinkRefused,
   onScanBluetooth,
   onConnectBluetooth,
   onConnectWifi,
@@ -1307,8 +1276,6 @@ function TargetBody({
   carOnRouter: boolean;
   sppSupported: boolean;
   sppStatus: string;
-  /** P5: the raise this card offers would be the car-refused SECOND link. */
-  secondLinkRefused: boolean;
   onScanBluetooth: () => void;
   onConnectBluetooth: (
     address: string,
@@ -1319,19 +1286,10 @@ function TargetBody({
 }) {
   const unavailable = targetUnavailableReason(target.id, {
     carOnOwnRouter: carOnRouter,
-    // P5: a second-link raise the CAR refused is offered with the reason,
-    // not as a button that can only fail (same F-65 discipline as the
-    // needs-car-on-router reason below).
-    linkCapRefused: secondLinkRefused,
   });
 
-  // P6 / issue 1 (2026-10-16): the Bluetooth scan is hidden only when
-  // BLUETOOTH is the live link — NOT when any link is. The old shared gate
-  // (`!linkLive` = "no link up at all") hid the scan the moment Wi-Fi
-  // connected, so a phone sitting on the car's own hotspot could never raise
-  // the Bluetooth transport as the SECOND link — which is exactly the dual
-  // link issue 1 asks for. Wi-Fi is the mirror case: its Connect button is
-  // never gated on Bluetooth.
+  // Keep the alternate method available while another transport is live;
+  // the hub closes that transport before dialing this one.
   const btLive = sppStatus === "connected";
 
   return (
@@ -1361,8 +1319,6 @@ function TargetBody({
               testID="conn-bt-scan"
             />
           )}
-          {/* P5: the car refused the second link — say WHY before the button
-              (an F-65 message, not a silent disabled control). */}
           {unavailable ? (
             <InlineMessage tone="info">{unavailable}</InlineMessage>
           ) : null}

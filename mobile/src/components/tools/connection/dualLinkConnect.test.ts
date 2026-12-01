@@ -1,11 +1,10 @@
 // =====================================================================
-// P6 / issue 1 — the SECOND link must be reachable from the UI.
+// P6 / issue 1 — the alternate transport must remain reachable for handoff.
 //
-// Issue 1 asks for the app and the car connected over Bluetooth AND Wi-Fi at
-// the same time. The keep-both plumbing below the panel was already additive
-// (oneActiveLink.test.ts / linkManager.test.ts prove no teardown exists), and
-// the firmware's U-79 loop keeps both transports up with no teardown either.
-// What actually stopped it was one line in this panel:
+// The car exposes both methods while idle, then parks the unused radio while
+// one method owns the connection. The app must keep the alternate method
+// reachable so the user can switch without leaving the screen or restarting.
+// The earlier shared-link gate hid Bluetooth as soon as Wi-Fi connected:
 //
 //     {target.id === "bt-spp" && !linkLive ? ( … Find my car … )}
 //
@@ -58,7 +57,7 @@ function slice(from: number, span: number): string {
   return code.slice(from, from + span);
 }
 
-describe("P6 — the second link is reachable (issue 1: dual BT+Wi-Fi)", () => {
+describe("P6 — the alternate method remains reachable for switching", () => {
   it("has sources to check (the rules must not pass vacuously)", () => {
     expect(RAW.length).toBeGreaterThan(1000);
     expect(code).toContain("function TargetBody({");
@@ -67,26 +66,20 @@ describe("P6 — the second link is reachable (issue 1: dual BT+Wi-Fi)", () => {
   });
 
   it("the Bluetooth scan gate keys on BLUETOOTH being live, not on any link", () => {
-    // The defect: `&& !linkLive` where linkLive = btLive || wifiConnected.
-    // One of these assertions is red for each half of that sentence: the first
-    // fails if the predicate is widened again, the second fails if it is left
-    // keyed to a shared flag at all.
+    // Bluetooth's scan stays available while Wi-Fi is live, so the user can
+    // switch methods; the hub closes Wi-Fi before it dials Bluetooth.
     expect(code).toContain('{target.id === "bt-spp" && !btLive ? (');
     expect(code).not.toContain('target.id === "bt-spp" && !linkLive');
   });
 
   it("the shared `linkLive` prop is gone from the panel, not merely unused", () => {
-    // Leaving it declared and unconnected would let the next refactor wire the
-    // old shared flag straight back in. It must be absent from the signature,
-    // the type, and the call site.
+    // A shared any-link flag must not hide the alternate method.
     expect(code).not.toContain("linkLive");
   });
 
   it("TargetBody derives its own liveness from sppStatus, not from wifiConnected", () => {
-    // Two definitions: the section's own `btLive` (outer scope) and this one
-    // inside TargetBody, which is the value the gate reads. If TargetBody were
-    // fed `wifiConnected` — or fed the shared anyLink — the gate would go dark
-    // the moment Wi-Fi connects, which is the defect this file exists for.
+    // Bluetooth scan presentation depends on Bluetooth status, not on whether
+    // Wi-Fi currently owns the car.
     const needle = 'const btLive = sppStatus === "connected";';
     const defs = all(needle);
     expect(defs.length).toBe(2);
@@ -107,9 +100,8 @@ describe("P6 — the second link is reachable (issue 1: dual BT+Wi-Fi)", () => {
   });
 
   it("the paired-cars inventory is not hidden by a live Wi-Fi link", () => {
-    // `sppDevices` only ever gets filled by a scan, so if this list were gated
-    // on the shared link flag the second link would be unreachable even with
-    // the button present. It renders on the method alone.
+    // `sppDevices` only ever gets filled by a scan, so the paired list remains
+    // useful when Wi-Fi is the current method.
     const at = code.indexOf("<BtInventory");
     expect(at).toBeGreaterThan(0);
     const block = slice(at - 120, 260);
@@ -120,8 +112,7 @@ describe("P6 — the second link is reachable (issue 1: dual BT+Wi-Fi)", () => {
   });
 
   it("the Wi-Fi Connect button is never gated on Bluetooth", () => {
-    // The mirror direction, which is the half that already worked and must not
-    // be "balanced" into a symmetric block later.
+    // The Wi-Fi switch action also stays available while Bluetooth is live.
     const at = code.indexOf('{target.id === "car-wifi" ? (');
     expect(at).toBeGreaterThan(0);
     const block = slice(at, 700);

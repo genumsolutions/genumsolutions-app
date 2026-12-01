@@ -1,26 +1,54 @@
 # TESTING — Physical Device Test Checklist
 
-## U-125 round — 2026-10-25: dual-link heap verdict and stable connection feedback (app **3.2.8/61** + car **1.3.19** — DEVICE VERIFY PENDING)
+## U-144 round — 2026-12-02: exclusive transport handoff (source fix complete — DEVICE VERIFY PENDING)
 
-> Install the locally built 3.2.8/61 APK and flash firmware 1.3.19. The app
-> must use the car's live `LINKCAP` verdict, keep an incumbent method usable,
-> and show connection outcomes in a fixed bottom lane. **All rows are unticked:
-> source tests do not replace a real-phone + car pass (F-61).**
+> Root cause: firmware parks the sibling radio while one transport owns the
+> car and reports `LINKCAP=0`. The app incorrectly treated that live state as a
+> permanent refusal, disabling the other method; its production connect handlers
+> also did not close the incumbent transport. The app now keeps both choices
+> available, sends the explicit drop/safe-stop sequence, closes the old service,
+> waits 350 ms for the firmware's 250 ms ownership release, then dials the new
+> method. No firmware or device flash was changed for this app fix.
 
-- [ ] **U-125-1 — the first method remains available; low heap blocks only the
-      second.** Connect by Bluetooth or Wi-Fi. With `LINKCAP=0` / `link_cap:0`,
-      confirm only the other method is disabled and the explanation names low
-      memory, the one-link limit, and the safe next step. Controls over the
-      incumbent link still work. Reverse the first-link order and repeat.
-- [ ] **U-125-2 — capacity verdicts are respected in both directions.** With
-      `LINKCAP=1`, confirm the second method is offered; with `LINKCAP=0`,
-      confirm it is not. A car that omits `LINKCAP` remains usable and does not
-      acquire a made-up refusal.
+- [ ] **U-144-1 — Wi-Fi → Bluetooth without leaving the app or rebooting.**
+      Connect over Wi-Fi, then select Bluetooth in the same Connectivity panel.
+      The app safely closes Wi-Fi, the car reopens Bluetooth, and the SPP link
+      connects without a power cycle. `LINKCAP=0` while Wi-Fi owns the car must
+      not disable the Bluetooth action.
+- [ ] **U-144-2 — Bluetooth → Wi-Fi without leaving the app or rebooting.**
+      Connect over Bluetooth, then select Wi-Fi in the same panel. The app
+      safely closes Bluetooth, the car reopens its AP/web service, and the
+      WebSocket receives a car response without a power cycle.
+- [ ] **U-144-3 — repeat both directions twice with the car stationary.**
+      Wi-Fi → Bluetooth → Wi-Fi → Bluetooth. Confirm each old method closes,
+      the new method reports success only after the car answers, and no restart
+      or stale “connected” state appears. Keep drive/motor tests paused until
+      the known 2WD1M brownout is diagnosed.
+- [ ] **U-144-4 — failed target connection is reported honestly.**
+      With the target method unavailable, confirm the prior method was closed,
+      the requested method does not show success, and the app reports its
+      failure; then reconnect using either available method.
+
+## U-125 round — 2026-10-25: historical dual-link heap verdict and connection feedback
+
+> Historical test expectations below predate U-129's one-live-link policy.
+> `LINKCAP` remains useful telemetry, but it no longer disables the alternate
+> method: the app performs an explicit transport handoff instead.
+
+- [ ] **U-125-1 — low-heap behavior does not strand the alternate method.**
+      With `LINKCAP=0` / `link_cap:0`, verify the alternate method remains
+      available. On a safe/healthy bench, attempt the handoff; if the car cannot
+      start the target radio, the app must report failure rather than claiming
+      connection. Controls remain available again after reconnecting.
+- [ ] **U-125-2 — capacity telemetry remains honest but is not a UI gate.**
+      Verify reported `LINKCAP=0|1` matches the car's current state. An absent
+      field on older firmware remains unknown. In all cases the alternate
+      method stays selectable and the hub closes the incumbent before dialing.
 - [ ] **U-125-3 — disconnect is single-shot and method-specific.** Start a
       Bluetooth or Wi-Fi disconnect and tap again while it is pending. The
       action disables and reads “Disconnecting…”; only one disconnect runs.
-      The other live method remains connected. A failed close gives one clear
-      error; a manual close does not raise an unexpected-reconnect dialog.
+      A failed close gives one clear error; a manual close does not raise an
+      unexpected-reconnect dialog.
 - [ ] **U-125-4 — connection feedback stays in its fixed bottom lane.** Repeat
       successful/failed Bluetooth and Wi-Fi connects, manual disconnects, and
       the car-silent warning. Each outcome appears once at the bottom; no
@@ -123,11 +151,11 @@
       **`Wi-Fi`** (or `Wi-Fi · <network>`) — **never** a mask like
       `192.168.245.0/24`. Photograph the top-left corner of the deck; if any of
       the three is off, say which.
-- [ ] **U-124-9 — per-link disconnect controls are consistent.** In an external
-      router network, connect Wi-Fi and open Remote: its Wi-Fi disconnect control
-      must appear and disconnect only Wi-Fi. Connect Bluetooth and verify the
-      Bluetooth control appears; with both links up, both controls appear and
-      each drops only its own transport. Repeat with the car's own hotspot.
+- [ ] **U-124-9 — disconnect controls follow the exclusive active method.** In
+      an external router network, connect over Wi-Fi and verify its disconnect
+      control. Switch to Bluetooth and verify the active-link control changes;
+      each manual disconnect drops the active method and returns the car to idle
+      discovery. Repeat with the car's own hotspot.
 
 ## U-122 round — 2026-10-24: full audit + the Remote screen's layout, hierarchy & settings (app 3.2.7/60 JS-only OTA — DEVICE VERIFY PENDING; NO car change)
 
@@ -401,6 +429,9 @@ low heap …` after 4 s. **No reset in either case**, `crash_count` flat,
 
 ## U-116 round — the 2026-10-17 six-item round (app 3.2.7/60 JS-only OTA — DEVICE VERIFY PENDING; needs CAR FLASH **1.3.13**)
 
+> Historical dual-link behavior. U-129 later made the car exclusive; do not run
+> U-116-8..9 or U-116-13 as current acceptance. Use U-144 for method switching.
+
 > Master plan: `TRACKS/PLAN-2026-10-17-multiconnect-logs-connectivity.md` (mirror of
 > `Genum_4WD4M_CAR\TRACKS\PLAN-2026-10-17-multiconnect-logs-connectivity.md`).
 > Phases P1, P2, P5, P3, P7, P8 landed in that order (each JS-only); **P4/P6 are
@@ -591,6 +622,10 @@ low heap …` after 4 s. **No reset in either case**, `crash_count` flat,
       car comes back (any transport), it disappears on its own.
 
 ## U-105 round — one own-hotspot `4WD4MCar_WiFi`; Parallel + power-save REMOVED; Wi-Fi / Bluetooth / boot-auto-join toggles; no teardown (2026-10-13 — DEVICE VERIFY PENDING, needs CAR FLASH)
+
+> Historical “keep both links live” policy; superseded by U-129 exclusive
+> ownership. Keep these rows only for their other surviving checks, not for
+> simultaneous-link or no-teardown acceptance.
 
 > Owner's device-report round + redesign mandate ("keep both"): the car keeps Bluetooth AND Wi-Fi live
 > **simultaneously** by default — the app's parallel + own-hotspot power-save settings and the
@@ -1313,7 +1348,8 @@ stop) LAST, on whichever link you end up using.
 1. **U-67-3/4** — the reset + one-go switch (the other reported bugs).
 2. **U-61-1..5** — audit round (deck button, pills, single error, switch dials the target).
 3. **U-63-1..2** — BT naming (re-pick shows the CURRENT name; direct-MAC never refuses).
-4. **U-65-1..2** — both-links-live driving + the smooth connect collapse.
+4. **U-144-1..4** — exclusive transport handoff; old dual-link driving rows
+   are historical and superseded by the U-129 one-owner policy.
 5. **U-66-1..3** — gateway-dial refusal (the ④ dull-deck fix) + auto-join labelling.
 
 **Reading results:**

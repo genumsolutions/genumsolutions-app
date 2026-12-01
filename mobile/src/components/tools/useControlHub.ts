@@ -201,6 +201,56 @@ type Route = RouteProp<RootStackParamList, "Tools">;
 export type ConnectOutcome =
   { ok: true; message: string } | { ok: false; reason: string };
 
+const TRANSPORT_HANDOFF_DELAY_MS = 350;
+
+async function sendHandoffStop(
+  sendLine: (line: string) => Promise<void>,
+  dropCommand: "LINK;DROP;BT" | "LINK;DROP;WIFI",
+): Promise<void> {
+  for (const command of [dropCommand, "S", "SPD0"]) {
+    try {
+      await sendLine(command);
+    } catch {
+      // The transport may be closing; still attempt the remaining stops.
+    }
+  }
+}
+
+async function closeWifiForHandoff(): Promise<void> {
+  wifiService.markManualClose();
+  if (wifiService.isConnected) {
+    await sendHandoffStop(
+      (line) => wifiService.sendLine(line),
+      "LINK;DROP;WIFI",
+    );
+  }
+  await wifiService.disconnect();
+}
+
+async function closeBluetoothForHandoff(): Promise<void> {
+  sppService.manualClose = true;
+  if (sppService.isConnected) {
+    await sendHandoffStop(
+      (line) => sppService.sendLine(line),
+      "LINK;DROP;BT",
+    );
+  }
+  if (bleService.isConnected) {
+    await sendHandoffStop(
+      (line) => bleService.sendLine(line),
+      "LINK;DROP;BT",
+    );
+  }
+  await bleService.disconnect();
+  await sppService.disconnect();
+}
+
+function waitForTransportHandoff(): Promise<void> {
+  return new Promise((resolve) =>
+    setTimeout(resolve, TRANSPORT_HANDOFF_DELAY_MS),
+  );
+}
+
 // ---- Phone-network watcher (U-80b, owner report 2026-10-09) -------
 // The only signal the app can observe when the car is switched to another
 // router FROM THE CAR'S OWN WEBPAGE is the phone landing on a new network
@@ -277,20 +327,13 @@ export function useControlHub(routeCategory?: string) {
     sppService.isConnected || bleService.isConnected,
   );
   const [deviceName, setDeviceName] = useState(sppService.deviceName ?? "");
-  // The connection method this device chose, board-unique and surviving the
-  // disconnect — the method a connect (BT or Wi-Fi) is raised through, which
-  // is also the radio a command is dialled over when the active mode lists
-  // BOTH transports. Owned by the device: a disconnected connect never
-  // changes it.
+  // The last method selected on this device. It survives disconnects and
+  // power cycles; a failed connection attempt does not change the preference.
   const [connMethod, setConnMethodState] = useState<"bluetooth" | "wifi">(
     "bluetooth",
   );
-  // The connection method the Wi-Fi flow was first raised in — captured when
-  // `handleWifiConnect` is called, before `connected` flips or `sppConnected`
-  // changes. The method the second link was raised in is the one the car
-  // remembers, so the UI keeps asking for the STALE radio while the first one
-  // is up. Set once per call, before anything else moves, so it is never
-  // stale when `handleWifiConnect` runs.
+  // The most recently selected transport, used as the command-routing
+  // preference if a transition briefly reports both service states as live.
   const [wirelessMethod, setWirelessMethod] = useState<"bluetooth" | "wifi">(
     "wifi",
   );
@@ -318,9 +361,8 @@ export function useControlHub(routeCategory?: string) {
   // pair (`WIFICFG;PARALLEL` / `WIFICFG;APSAVE` and their `ap_psave` /
   // `allow_parallel` NVS keys are GONE). `null` = not yet read from the car.
   // Wi-Fi and Bluetooth default ON and can never both be OFF — the car clamps
-  // the both-off request, and the UI disables the last live toggle. Both
-  // transports stay up SIMULTANEOUSLY when enabled (no one-active-link
-  // teardown anywhere).
+  // the both-off request, and the UI disables the last available toggle. Both
+  // methods are offered while idle; firmware parks the sibling during a link.
   const [wifiEnabled, setWifiEnabled] = useState<boolean | null>(null);
   // U-117 (2026-10-20): HONEST NAMING. This state used to be called `pageOff`
   // while holding the page-ON value (every writer stored `pageOn`, every reader
@@ -1168,12 +1210,8 @@ export function useControlHub(routeCategory?: string) {
         // changes it; a factory reset of the car never clears it (the pick is
         // a device choice, not a car fact).
         connMethod,
-        // The method the latest Wi-Fi flow was first raised in, captured
-        // inside handleWifiConnect before `connected` flips. The method the
-        // second link was raised in is the one the car remembers, so the UI
-        // keeps asking for the STALE radio while the first one is up. Set once
-        // per call, before anything else moves, so it is never stale when
-        // handleWifiConnect runs.
+        // Most recently selected transport for command routing during a
+        // connection transition.
         wirelessMethod,
         // U-105 (1.3.5): carry the live transport toggles so a narrow patch
         // (speed/mode/router) never wipes them.
@@ -1930,14 +1968,9 @@ export function useControlHub(routeCategory?: string) {
           setSppStatus("disconnected");
           setSppStatusMsg("");
           setDeviceName("");
-          // U-98 → U-105 (1.3.5): Bluetooth events used to fight over `connected`
-          // with a Wi-Fi connect that tore SPP down on purpose; that teardown is
-          // gone (both links stay live). A Bluetooth event still only owns
-          // `connected`/`linkVerified` below as long as no answered Wi-Fi link
-          // is up — a FAILED Bluetooth attempt leaves the Wi-Fi socket up, so
-          // clearing here unconditionally would put a live, answered Wi-Fi link
-          // back on "Connecting…" (gold dot) and stop the REQ_STATE poll, which
-          // is keyed on `connected`.
+          // A Bluetooth event only clears combined connection state when no
+          // Wi-Fi or BLE link remains. A failed Bluetooth attempt must not
+          // clear a live, answered Wi-Fi connection.
           if (!wifiService.isConnected && !bleService.isConnected) {
             setConnected(false);
             if (!sppService.isConnected && !bleService.isConnected) {
@@ -2352,8 +2385,21 @@ export function useControlHub(routeCategory?: string) {
       persistPrefsRef.current?.({ connMethod: "bluetooth" });
       setConnectingAddress(device.address);
       setError(null);
-      manualCloseRef.current = false;
+      const switchingFromWifi =
+        wifiService.isConnected || wifiService.isConnecting;
+      manualCloseRef.current = switchingFromWifi;
       try {
+        if (switchingFromWifi) {
+          await closeWifiForHandoff();
+          setWifiConnected(false);
+          if (!sppService.isConnected && !bleService.isConnected) {
+            setConnected(false);
+            setLinkVerified(false);
+            setDeviceName("");
+          }
+        }
+        await waitForTransportHandoff();
+        manualCloseRef.current = false;
         await sppService.connect(device.address);
         sppLastAddressRef.current = device.address;
         setConnected(true);
@@ -2361,10 +2407,8 @@ export function useControlHub(routeCategory?: string) {
         setDeviceName(device.name);
         setConnecting(false);
         setConnectingAddress(null);
-        // U-98 → U-105 (1.3.5): those lines tore an open Wi-Fi socket down
-        // "so the two links can never both be live". The owner ruled that out —
-        // the car now keeps Bluetooth AND Wi-Fi up simultaneously by design, so
-        // raising Bluetooth here NEVER drops Wi-Fi (and vice versa).
+        // The opposite transport is closed before this dial, matching the
+        // firmware's exclusive link ownership.
         showConnectionMessage(`Connected to ${device.name}`, "success");
         // Persist the chosen method with the device profile so the next
         // connect to this same device raises over the same radio.
@@ -2488,10 +2532,8 @@ export function useControlHub(routeCategory?: string) {
     }
   }, []);
 
-  // U-98 → U-105 (1.3.5): the one-active-link teardown is GONE. `dropBluetoothForWifi`
-  // used to prove it, but the owner ruled parallel transport down OUT ("keep both");
-  // the car keeps Bluetooth + Wi-Fi live simultaneously and the app never tears
-  // either down to raise the other. All call sites removed.
+  // The firmware grants one transport ownership at a time. Switching methods
+  // must close the current transport before dialing the requested one.
   const handleWifiConnect = useCallback(
     async (overrideUrl?: string) => {
       // A failed connect is indistinguishable from success just by looking at
@@ -2521,13 +2563,11 @@ export function useControlHub(routeCategory?: string) {
         effectiveUrl.startsWith("ws://") || effectiveUrl.startsWith("wss://")
           ? effectiveUrl
           : `ws://${effectiveUrl}`;
-      manualCloseRef.current = false;
-      // Capture the method the SECOND link is raised in BEFORE anything else
-      // moves — `connected` and `sppConnected` will flip the moment the car
-      // answers, and with both live `routeCommand` would prefer the stale
-      // `wirelessMethod`, so the radio the user actually tapped for the new
-      // link is the one the car keeps. `connMethod` owns the device and is
-      // never touched here (a disconnected connect never changes it).
+      const switchingFromBluetooth =
+        sppService.isConnected ||
+        sppService.isConnecting ||
+        bleService.isConnected;
+      manualCloseRef.current = switchingFromBluetooth;
       setWirelessMethod("wifi");
       setConnecting(true);
       setLinkVerified(sppService.isConnected || bleService.isConnected);
@@ -2536,6 +2576,15 @@ export function useControlHub(routeCategory?: string) {
       // R1: connect() only proves the socket opened, so wait for the car to
       // actually answer before claiming a working link.
       try {
+        if (switchingFromBluetooth) {
+          await closeBluetoothForHandoff();
+          setBtLinked(false);
+          setConnected(false);
+          setDeviceName("");
+          setLinkVerified(false);
+        }
+        await waitForTransportHandoff();
+        manualCloseRef.current = false;
         await wifiService.connect(wsUrl);
         const answered = await wifiService.waitForCarAnswer();
         if (!mountedRef.current) {
@@ -3208,22 +3257,16 @@ export function useControlHub(routeCategory?: string) {
   }, [activeMode]);
 
   // Send a command over the right transport(s) for the ACTIVE mode; no-ops
-  // when nothing is linked.
+  // when nothing is linked. Normal operation has one active transport; the
+  // chosen radio breaks ties if service state overlaps during a handoff.
   //   • Every-link commands (mode tokens + neutral/emergency lines) go over
   //     all live links.
   //   • Everything else follows the active mode's own transports (R-4 parity:
-  //     a Bluetooth car must never hear a WiFi-only drive letter). The 4WD4M
-  //     mode lists BT + WiFi, so with both links live the command rides both.
+  //     a Bluetooth car must never hear a WiFi-only drive letter).
   //   • When only ONE link is live it is used regardless of mode, so a 4WD4M
   //     car connected purely over the car's WS still drives.
-  //   • routeCommand() also takes an optional `chosenRadio` tie-breaker; it is
-  //     set to `wirelessMethod` so a second connection is raised by the same
-  //     method the first one was — a BT-connected car still answers a Wi-Fi
-  //     dial (and vice versa), exactly what this bench round asks for.
-  //     `connMethod` is the user's durable choice on the device and is never
-  //     overwritten by a disconnected connect; `wirelessMethod` is the fresh
-  //     capture taken inside handleWifiConnect before anything else moves, so
-  //     it is never stale when the second link is raised.
+  //   • routeCommand() uses `wirelessMethod` as a tie-breaker if both links
+  //     briefly appear live during a transition.
   const sendCommand = useCallback(
     (cmd: string) => {
       const btLive = sppService.isConnected || bleService.isConnected;
@@ -4198,10 +4241,8 @@ export function useControlHub(routeCategory?: string) {
     disconnectingLink,
     sppStatus,
     sppStatusMsg,
-    // P5 (owner item F, 2026-10-17 / firmware 1.3.13): the car's LINK-CAPACITY
-    // verdict — `null` = the car has not said (pre-1.3.13 firmware; F-88:
-    // absence means CAPABLE, never denied). The connection panel gates the
-    // SECOND-link raises on `linkCap === false`.
+    // Current simultaneous-link capacity reported by the car. This is
+    // telemetry only; the connection panel does not use it to block switching.
     linkCap,
     reconnectDue,
     reconnectMethod,
