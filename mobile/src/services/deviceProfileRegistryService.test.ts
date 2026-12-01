@@ -87,6 +87,7 @@ import {
   rememberDeviceKey,
   pushLocalDevicesToCloud,
 } from "./deviceProfileRegistryService";
+import { CAR_PROFILE_DELETE_PENDING_KEY } from "./carProfileService";
 
 // Test-side twin of the mocked deviceMemory (same store, same shape) for
 // arranging records — the service under test uses the mocked module.
@@ -305,6 +306,19 @@ describe("forgetDevice", () => {
     expect(JSON.parse(mocks.store.get("genum.lastDevice")!).address).toBe(
       "fw:ABCDEF",
     );
+  });
+
+  it("queues the cloud delete when signed out or offline", async () => {
+    // A failed cloud delete must land in the same pending queue reset uses,
+    // or the row survives until the next unrelated action.
+    await localMemory.write("fw:999999", prefs());
+    await rememberDeviceKey("fw:999999");
+    mocks.getUser.mockResolvedValueOnce({ data: { user: null } });
+    const result = await forgetDevice("fw:999999");
+    expect(result.ok).toBe(false);
+    expect(
+      JSON.parse(mocks.store.get(CAR_PROFILE_DELETE_PENDING_KEY) ?? "[]"),
+    ).toContain("fw:999999");
   });
 });
 

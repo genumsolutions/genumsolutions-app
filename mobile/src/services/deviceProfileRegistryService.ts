@@ -40,6 +40,7 @@ import {
   fetchCarProfiles,
   saveCarProfile,
   deleteCarProfile,
+  queuePendingCarProfileDelete,
   toCloudRecord,
   type CarProfileCloudRecord,
 } from "./carProfileService";
@@ -389,7 +390,14 @@ export async function forgetDevice(
   } catch {
     /* local cleanup is best-effort; the cloud delete still runs */
   }
-  return deleteCarProfile(profileKey);
+  // Offline-first: a failed delete (offline, signed out, transient error)
+  // must be retried by the same pending queue the reset path uses, or the
+  // cloud row outlives the local record until some unrelated action runs.
+  const deletion = await deleteCarProfile(profileKey);
+  if (!deletion.ok) {
+    await queuePendingCarProfileDelete(profileKey);
+  }
+  return deletion;
 }
 
 // ---------- offline-first push (spill → DB) ----------
