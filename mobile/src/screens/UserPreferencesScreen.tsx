@@ -482,6 +482,36 @@ export function UserPreferencesScreen() {
                             </Text>
                           </Pressable>
                           <Pressable
+                            onPress={() => {
+                              feedbackTap();
+                              Alert.alert(
+                                "Factory reset the car?",
+                                "This erases saved Wi-Fi networks, the car name and settings, and removes the car from this phone. Restart the car to finish.",
+                                [
+                                  { text: "Cancel", style: "cancel" },
+                                  {
+                                    text: "Reset car",
+                                    style: "destructive",
+                                    onPress: async () => {
+                                      Alert.alert(
+                                        "Car must be connected",
+                                        "Factory reset sends FACTORY;RESET to the car over Bluetooth/Wi-Fi. Please connect to the car from the Remote screen first, then try again.",
+                                        [{ text: "OK", style: "default" }]
+                                      );
+                                    },
+                                  },
+                                ],
+                              );
+                            }}
+                            disabled={deviceBusy}
+                            className="ml-2 rounded-full border border-red-200 px-3 py-1.5 disabled:opacity-50"
+                            hitSlop={6}
+                          >
+                            <Text className="text-xs font-bold text-red-600">
+                              Reset car data
+                            </Text>
+                          </Pressable>
+                          <Pressable
                             onPress={() => confirmForget(device)}
                             disabled={deviceBusy}
                             className="ml-auto rounded-full border border-red-200 px-3 py-1.5 disabled:opacity-50"
