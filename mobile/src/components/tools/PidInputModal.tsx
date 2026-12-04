@@ -49,7 +49,7 @@ export function PidInputModal({
 }: Props) {
   const [text, setText] = useState(value.toFixed(decimals));
   const [error, setError] = useState<string | null>(null);
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   useEffect(() => {
     if (visible) {

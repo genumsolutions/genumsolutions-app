@@ -498,7 +498,9 @@ describe("U-124 ①+⑤ — the phone's strip: black camera band, status bar sho
   it("the system status bar is asked for, light on black, never hidden", () => {
     expect(screen).toContain("hidden={false}");
     expect(screen).toContain('barStyle="light-content"');
-    expect(screen).toContain('backgroundColor="#000000"');
+    // SDK 58 / RN 0.88 removed StatusBar backgroundColor (edge-to-edge);
+    // the black band is drawn by the screen itself, behind a transparent bar.
+    expect(screen).not.toContain('backgroundColor="#000000"');
   });
 });
 

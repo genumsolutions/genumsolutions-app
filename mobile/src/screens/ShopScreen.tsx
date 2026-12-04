@@ -216,7 +216,7 @@ export function ShopScreen() {
         contentContainerStyle={{ paddingBottom: 24 }}
         refreshing={refreshing}
         onRefresh={() => load(true)}
-        ListHeaderComponent={null}
+        ListHeaderComponent={undefined}
         ListEmptyComponent={
           // An empty catalog and an over-filtered one are different problems;
           // "No products found." blamed the shopper's filters for both.

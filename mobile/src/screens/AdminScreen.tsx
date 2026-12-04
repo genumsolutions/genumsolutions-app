@@ -238,7 +238,7 @@ function AdminConsole() {
   const [settingsSection, setSettingsSection] = useState<
     "Details" | "Contact" | "Social"
   >("Details");
-  const tabScrollRef = useRef<ScrollView>(null);
+  const tabScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const currentPageRef = useRef<number>(0);
   const [visited, setVisited] = useState<Record<string, boolean>>({
     Dashboard: true,
@@ -2447,7 +2447,7 @@ function ProductsTab({
         ListFooterComponent={
           totalPages > 1 ? (
             <AdminPager page={page} totalPages={totalPages} onPage={setPage} />
-          ) : null
+          ) : undefined
         }
         renderItem={({ item }) => (
           <View className="mb-3 rounded-xl border border-line bg-card p-4">
@@ -2886,7 +2886,7 @@ function ProjectTab({
         ListFooterComponent={
           totalPages > 1 ? (
             <AdminPager page={page} totalPages={totalPages} onPage={setPage} />
-          ) : null
+          ) : undefined
         }
         renderItem={({ item }) => (
           <View className="mb-3 overflow-hidden rounded-xl border border-line bg-card">
@@ -4110,7 +4110,7 @@ function ServicesTab({
         ListFooterComponent={
           totalPages > 1 ? (
             <AdminPager page={page} totalPages={totalPages} onPage={setPage} />
-          ) : null
+          ) : undefined
         }
         renderItem={({ item }) => (
           <View className="mb-3 rounded-xl border border-line bg-card p-4">
@@ -4836,7 +4836,7 @@ function UsersSection({
         ListFooterComponent={
           totalPages > 1 ? (
             <AdminPager page={page} totalPages={totalPages} onPage={onPage} />
-          ) : null
+          ) : undefined
         }
         renderItem={({ item }) => (
           <View className="mb-3 rounded-xl border border-line bg-card p-4">
@@ -5219,7 +5219,7 @@ function JournalTab({
   saving: boolean;
 }) {
   const [preview, setPreview] = useState<AdminJournalPost | null>(null);
-  const scrollRef = useRef<ScrollView | null>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   React.useEffect(() => {
     // Editing a post should land you at the data fields, not leave the list in view.
     if (editorOpen) scrollRef.current?.scrollTo({ y: 0, animated: false });

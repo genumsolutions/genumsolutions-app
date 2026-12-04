@@ -64,7 +64,7 @@ export function ModeChooser({
   const shortName = MODE_NAMES[shown.token] ?? shown.name.split("·")[0].trim();
   const shortToken = shown.token;
 
-  const triggerRef = useRef<View | null>(null);
+  const triggerRef = useRef<React.ComponentRef<typeof View>>(null);
   const [anchor, setAnchor] = useState<{
     x: number;
     y: number;

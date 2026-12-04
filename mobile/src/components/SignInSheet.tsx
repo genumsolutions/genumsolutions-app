@@ -66,7 +66,7 @@ export function SignInSheet({ visible, onRequestClose }: Props) {
   // Address waiting on a confirmation/suspicion code, so the notice can offer a resend.
   const [pendingEmail, setPendingEmail] = useState("");
   const [verifyPurpose, setVerifyPurpose] = useState<VerifyPurpose>("signup");
-  const bodyRef = useRef<ScrollView>(null);
+  const bodyRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   const closeDisabled = authBusy;
 
@@ -537,7 +537,7 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
   },
   backdrop: {
-    ...StyleSheet.absoluteFillObject,
+    ...{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 },
     backgroundColor: "rgba(15, 23, 42, 0.5)",
   },
 });

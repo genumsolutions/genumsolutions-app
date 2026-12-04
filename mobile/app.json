@@ -124,7 +124,8 @@
         {
           "bluetoothAlwaysPermission": "Allow GENUM Solutions to connect to your robot car over Bluetooth so you can drive it from the app."
         }
-      ]
+      ],
+      "expo-status-bar"
     ],
     "extra": {
       "eas": {
@@ -140,6 +141,8 @@
         "expo-channel-name": "production"
       }
     },
-    "runtimeVersion": { "policy": "appVersion" }
+    "runtimeVersion": {
+      "policy": "appVersion"
+    }
   }
 }

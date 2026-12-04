@@ -159,7 +159,7 @@ export function WifiPanel({
   const [pass, setPass] = useState("");
   const [error, setError] = useState<string | null>(null);
   // Keyboard-return flow: SSID "next" moves focus to the password field.
-  const passRef = useRef<TextInput>(null);
+  const passRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   // Only the car's own reserved network is excluded from switching (F-63).
   const ownAp = routers.find((r) => r.isOwnAp);

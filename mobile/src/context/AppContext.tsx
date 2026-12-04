@@ -254,7 +254,7 @@ function applyColorScheme(mode: ThemeMode) {
       Platform.OS !== "web" &&
       typeof Appearance.setColorScheme === "function"
     ) {
-      Appearance.setColorScheme(mode === "system" ? null : mode);
+      Appearance.setColorScheme(mode === "system" ? "unspecified" : mode);
     }
   } catch {
     // some platforms (react-native-web) don't implement setColorScheme

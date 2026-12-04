@@ -863,7 +863,7 @@ export function RemoteControlScreen({ navigation }: Props) {
 
   // panel to the end to keep the field clear of the keyboard.
 
-  const connScrollRef = useRef<ScrollView | null>(null);
+  const connScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
 
 
@@ -1601,7 +1601,7 @@ export function RemoteControlScreen({ navigation }: Props) {
 
         barStyle="light-content"
 
-        backgroundColor="#000000"
+
 
       />
 
