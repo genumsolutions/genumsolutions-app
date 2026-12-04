@@ -10,11 +10,11 @@
 // every About count read 0. These tests pin that the bundled copies
 // actually paint on their own screens.
 //
-// Data note: as in smoke.spec.ts the bundle is whatever env the export
-// used. Live credentials render the same seven rows from the database, so
-// the assertions target the names and categories only, never a source
-// badge — they hold both live and offline. An empty 3D Products or
-// Projects screen (the old regression) fails either way.
+// Source note: the spec aborts the Supabase products request before each
+// test, so it exercises the BUNDLED snapshot even when the export carried
+// live credentials. The assertions target the names and categories in that
+// snapshot. An empty 3D Products or Projects screen (the old regression)
+// fails either way.
 // =====================================================================
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
@@ -52,8 +52,17 @@ async function openPrinting(page: Page) {
   await tab.click();
 }
 
+// Every test here is about the BUNDLED catalog, so make the live fetch fail
+// deterministically. Without this the local export (which carries live
+// Supabase credentials) renders the database rows instead of the snapshot, and
+// the assertions silently test a different source. A fresh context has no
+// cache, so getProducts() falls back to BUNDLED_PRODUCTS.
+test.beforeEach(async ({ page }) => {
+  await page.route("**/rest/v1/products**", (route) => route.abort());
+});
+
 const PACKAGES = [
-  "Wireless 4WD Car",
+  "4WD4M Car",
   "2WD1M Car",
   "Self-Balancing Car",
   "ESP32 Remote Controller",
@@ -96,7 +105,7 @@ test.describe("Offline catalog: project packages", () => {
     await visMatch(page, /^Robo Car/).click();
 
     for (const name of [
-      "Wireless 4WD Car",
+      "4WD4M Car",
       "2WD1M Car",
       "Self-Balancing Car",
     ]) {
