@@ -1,0 +1,44 @@
+# Dependabot — grouped monthly npm updates for the Expo app.
+#
+# Groups keep related upgrades together so a single PR can be reviewed and
+# verified against the mobile gates (typecheck, 1050+ tests, Expo doctor,
+# Playwright). Expo, React Native, navigation, and dev tooling are separated
+# because they carry different compatibility risk:
+#
+#   - expo:       SDK upgrades are native releases; verify with EAS + device.
+#   - navigation: minor 7.x updates; exercise tabs/stack/deep links.
+#   - dev:        Vitest/Playwright/TypeScript; no app bundle impact.
+#   - runtime:    everything else production-facing.
+#
+# Dependabot applies the first matching group, so the patterns do not overlap.
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/mobile"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 6
+    groups:
+      expo:
+        patterns:
+          - "expo"
+          - "expo-*"
+          - "@expo/*"
+          - "react-native"
+          - "react-native-*"
+          - "@react-native*/*"
+      navigation:
+        patterns:
+          - "@react-navigation/*"
+      dev-tooling:
+        dependency-type: "development"
+      runtime:
+        dependency-type: "production"
+        exclude-patterns:
+          - "expo"
+          - "expo-*"
+          - "@expo/*"
+          - "react-native"
+          - "react-native-*"
+          - "@react-native*/*"
+          - "@react-navigation/*"
