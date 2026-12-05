@@ -13,3 +13,6 @@ node_modules/
 
 # Local build tooling (JDK/CMake/NDK shims) - never commit
 .tools/
+
+# Android machine-local SDK path — never commit.
+local.properties
