@@ -1,6 +1,6 @@
 {
   "name": "mobile",
-  "version": "5.0.1",
+  "version": "5.1.0",
   "main": "index.ts",
   "dependencies": {
     "@expo-google-fonts/inter": "^0.4.2",
@@ -55,12 +55,14 @@
     "autoprefixer": "^10.5.4",
     "husky": "^9.1.7",
     "lint-staged": "^17.5.1",
+    "patch-package": "^8.0.1",
     "postcss": "^8.5.26",
     "prettier": "^3.9.9",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"
   },
   "scripts": {
+    "postinstall": "patch-package",
     "start": "expo start",
     "android": "expo run:android",
     "ios": "expo run:ios",
