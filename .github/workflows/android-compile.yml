@@ -86,8 +86,9 @@ jobs:
         run: npx expo prebuild --platform android --no-install
 
       - name: Compile debug APK
+        working-directory: mobile/android
         run: |
-          chmod +x android/gradlew
+          chmod +x ./gradlew
           ./gradlew :app:assembleDebug --no-daemon --stacktrace
 
       - name: Upload APK
