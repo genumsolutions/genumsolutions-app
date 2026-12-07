@@ -1,5 +1,11 @@
 # genumsolutions-app
 
+> **Status: frozen reference (2026-12-07).** This is the original all-in-one app —
+> working, live, and linked to the shared Supabase database and website. It was used
+> as the source/UI reference for two new, independent apps: `genumsolutions-shop`
+> (storefront) and `genumsolutions-remote` (control, the active development target).
+> New development happens in those repos only; do not port changes back here.
+
 Android mobile app (Expo SDK 54 / React Native) for **GENUM SOLUTIONS PVT. LTD.** —
 native app with its own UI/UX. **Not** a WebView wrapper.
 
