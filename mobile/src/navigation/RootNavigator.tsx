@@ -29,6 +29,7 @@ import { DeviceConnectionScreen } from "../screens/DeviceConnectionScreen";
 import { UserPreferencesScreen } from "../screens/UserPreferencesScreen";
 import { UpdateScreen } from "../screens/UpdateScreen";
 import { JournalScreen } from "../screens/JournalScreen";
+import { LearningScreen } from "../screens/LearningScreen";
 import { PrintingScreen } from "../screens/PrintingScreen";
 import { OpenToolsScreen } from "../screens/OpenToolsScreen";
 import { LegalScreen } from "../screens/LegalScreen";
@@ -79,6 +80,7 @@ const DeviceConnectionScreenSafe = withErrorBoundary(
 );
 const AdminScreenSafe = withErrorBoundary(AdminScreen, "Admin");
 const JournalScreenSafe = withErrorBoundary(JournalScreen, "Journal");
+const LearningScreenSafe = withErrorBoundary(LearningScreen, "Learning");
 const PrintingScreenSafe = withErrorBoundary(PrintingScreen, "Printing");
 const OpenToolsScreenSafe = withErrorBoundary(OpenToolsScreen, "OpenTools");
 const LegalScreenSafe = withErrorBoundary(LegalScreen, "Legal");
@@ -278,6 +280,16 @@ export function RootNavigator() {
           options={{
             headerShown: true,
             title: "Journal",
+            headerTintColor: "#1e3a8a",
+            headerBackTitle: "Back",
+          }}
+        />
+        <Stack.Screen
+          name="Learning"
+          component={LearningScreenSafe}
+          options={{
+            headerShown: true,
+            title: "Learning",
             headerTintColor: "#1e3a8a",
             headerBackTitle: "Back",
           }}

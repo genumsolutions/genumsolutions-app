@@ -44,6 +44,7 @@ export type RootStackParamList = {
   UserPreferences: undefined;
   Admin: undefined;
   Journal: undefined;
+  Learning: undefined;
   Printing: undefined;
   OpenTools: undefined;
   Legal: { doc: "privacy" | "terms" };
