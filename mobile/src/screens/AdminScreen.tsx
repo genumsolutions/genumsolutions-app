@@ -6562,16 +6562,17 @@ function SettingsTab({
     onEditingChange(anyEditing);
   }, [anyEditing, onEditingChange]);
   return (
-    <ScrollView
-      className="flex-1"
-      contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
-    >
+    <View className="flex-1">
       <AdminSubTabs
         items={["Details", "Contact", "Social"] as const}
         value={section}
         onChange={onSectionChange}
         label="Company information sections"
       />
+      <ScrollView
+        className="flex-1"
+        contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
+      >
       <Text className="font-display text-2xl font-bold tracking-tight text-ink">
         Settings
       </Text>
@@ -6586,7 +6587,8 @@ function SettingsTab({
         inputClass={inputClass}
         onEditingChange={report("company")}
       />
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 
