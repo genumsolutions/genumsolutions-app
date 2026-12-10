@@ -2523,6 +2523,7 @@ function ProductsTab({
 }
 
 // ── Project editor ──
+// OTA retrigger: verify EXPO_TOKEN now has access to EAS project f09b820e.
 // Share the website admin's project-category picker (6 categories, excluding
 // Remote Controller) so staff filing a new project on the app picks from the
 // same buckets the public /projects page filters on (wheeled / smart / drone).
