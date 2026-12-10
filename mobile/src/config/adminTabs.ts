@@ -55,3 +55,4 @@ export const ADMIN_TAB_HINTS: Record<AdminTab, string> = {
     "Accounts, roles, messages, project profiles, activity and diagnostics.",
   Settings: "Company details, socials and contact channels.",
 };
+// ota verify
